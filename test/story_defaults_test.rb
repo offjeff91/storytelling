@@ -142,7 +142,7 @@ class StoryForTest < Minitest::Test
 
   Storytelling.tell Truck do
     story_for :call do
-      header :driver
+      keep :driver, :plate
 
       tell :kind, from: :carry
 
@@ -156,6 +156,14 @@ class StoryForTest < Minitest::Test
     told = truck.story.told
 
     assert_equal ["Ana", Weight.new(kg: 10), 2], [told.driver, told.weight, told.steps.size]
+  end
+
+  def test_kept_values_are_copied_and_a_missing_one_is_nil
+    truck = Truck.new("Ana")
+    truck.call
+
+    assert_equal ["Ana", nil], [truck.story.told.driver, truck.story.told.plate]
+    assert_equal "Ana", StoryForTest::Truck::Told.from_h(truck.story.told.to_h).driver
   end
 
   def test_without_say_the_status_comes_from_the_value
@@ -217,7 +225,7 @@ class ByMethodTest < Minitest::Test
 
   Storytelling.tell Van do
     story_for :call do
-      header :driver
+      keep :driver
       tell :kind, from: :carry
     end
     texts "by_method.en.yml"

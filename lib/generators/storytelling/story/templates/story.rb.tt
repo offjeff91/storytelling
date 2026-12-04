@@ -4,7 +4,7 @@
 Rails.application.config.to_prepare do
   Storytelling.tell <%= class_name %> do
     story_for :<%= story_method %> do
-      # header :id                # values kept with each story, from #id or @id
+      # keep :id                  # values copied into each story, from #id or @id
       outcome by: :status
 
 <% steps.each do |name, member| -%>

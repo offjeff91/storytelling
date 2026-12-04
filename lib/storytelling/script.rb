@@ -112,6 +112,15 @@ module Storytelling
     end
 
     # A header line; without any, "Told: ok in 1.2 s, 3 steps."
+    # Values the story keeps, copied from the object when each story starts
+    # (by its method of that name, else its @variable), so it still tells
+    # them once saved and read back without the object. Each is optional:
+    # one the object lacks is nil.
+    #   keep :question, :history_size
+    def keep(*names)
+      fields(**names.to_h { |name| [name, nil] })
+    end
+
     # With a block, a header line. With names, the fields the header tells,
     # read from the object when the story starts (see fields):
     #   header :question, history_size: 0
