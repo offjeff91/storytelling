@@ -3,13 +3,15 @@
 Tell what your code did, step by step, in plain English. Listen to it from
 outside a block, and keep it in memory, a log or a file.
 
-It knows nothing about the code it tells: you give it a subject with steps
-and say what each step reads like. It was written for
+It takes from your code what code can show, and asks you only for the
+rest: declare which method is the story and which are its steps, and every
+call is recorded with its arguments, value, time and outcome. It was written for
 [tiny_agent](../tiny-agent), which uses it to tell each question an LLM
-agent answered, and it is written to be read like it: about 490 lines, no
+agent answered, and it is written to be read like it: about 640 lines, no
 dependencies.
 
 **Contents:**
+[Declare it](#declare-it) ·
 [A story](#a-story) ·
 [Narrate the work](#narrate-the-work) ·
 [A chronicle](#a-chronicle) ·
@@ -18,6 +20,61 @@ dependencies.
 [API reference](#api-reference) ·
 [Design decisions](#design-decisions) ·
 [Running the tests](#running-the-tests)
+
+## Declare it
+
+```ruby
+class Checkout
+  extend Storytelling::Narrated
+
+  narrates :call, with: -> { {number: @order.number} }  # as: Chronicle
+  step :pay
+  step :ship
+
+  def initialize(order) = @order = order
+
+  def call
+    pay(@order.total)
+    ship("Post")
+  end
+
+  private
+
+  def pay(amount) = gateway.charge(amount)
+  def ship(carrier) = post.send(@order, carrier)
+end
+
+checkout = Checkout.new(order)
+checkout.call
+puts checkout.chronicle.story
+```
+
+```
+Chronicle: ok in 1.2 s, 2 steps.
+
+1. pay(1250) took 800 ms: #<Receipt ...>
+2. ship("Post") took 400 ms: :sent
+```
+
+What code shows, storytelling takes: when the story started and ended, how
+it ended (its value, or the error, which goes on), and each step's
+arguments, value and duration, in order. A step called outside a story
+just runs. What code cannot show, the class gives:
+
+| Option | What it gives |
+|---|---|
+| `narrates name, as:` | The chronicle class (a [`Chronicle`](#a-chronicle) subclass). |
+| `with: -> { {} }` | Its fields, read inside the object. |
+| `reader: :chronicle` | The reader that holds the last chronicle. |
+| `clock: :clock` | A method returning a clock, for tests. |
+| `step name, as:` | A step class with `from_call(args:, value:, duration:)`; without it, a `Storytelling::Call`. |
+
+The wrappers live in one prepended module, `Checkout::Narrated`, which
+`Checkout.ancestors` shows; each calls the class's own method with
+`super`. The chronicle being filled is kept in fiber storage, so a step
+finds it without being handed it. Step methods become private; the story
+method keeps its visibility. Below, the pieces it is made of, each usable
+alone.
 
 ## A story
 
@@ -249,6 +306,8 @@ same file are not coordinated: for that, write a recorder for a database.
 |---|---|
 | `Storytelling::Story` | Class: `header { }`, `step(StepClass) { \|step\| }`, `headers`, `step_lines`. Instance: `new(subject)`, `to_s`, and private `subject`. |
 | `Storytelling::Format` | `MAX_TEXT` (200), `quote`, `cut`, `seconds`, `number`, `plural`. |
+| `Storytelling::Narrated` | `narrates(name, as:, with:, reader:, clock:)`, `step(name, as:)`; `Narrated::CURRENT` (the fiber storage key). |
+| `Storytelling::Call` | `name`, `args`, `value`, `duration`, the default step. |
 | `Storytelling::Narrator` | Private `narrate(subject, clock: -> { Time.now }) { }` and `timed(clock: -> { Time.now }) { }`; `Narrator::Unfinished`. |
 | `Storytelling::Chronicle` | See [A chronicle](#a-chronicle). |
 | `Storytelling` | `listen { }` (returns what was published), `narrate(only: nil) { }` (a `Narration`), `publish(subject)`, `LISTENERS` (the fiber storage key). |
@@ -257,6 +316,10 @@ same file are not coordinated: for that, write a recorder for a database.
 
 ## Design decisions
 
+- **Infer, then ask.** `Narrated` wraps methods with `Module#prepend`,
+  not `TracePoint`: only the declared methods, visible in `ancestors`,
+  with nothing to switch on or off. The class adds only what code cannot
+  know, such as which fields matter or what a step means.
 - **Declarations on the class.** `header` and `step` keep blocks on the
   story class, and `to_s` runs them with `instance_exec`, as Rails does with
   `before_action`. A new kind of step is a new `step` line, not a change to
