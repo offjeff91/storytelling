@@ -70,6 +70,10 @@ module Storytelling
     alias_method :story, :tell_story_of
     alias_method :story_for, :tell_story_of
 
+    # ending by: :status, how the story ended, by that member of its value:
+    # the line at call.ending by status.<value> in the texts file.
+    def ending(by:) = outcome(by:)
+
     # Inside the story: tell :stop, from: :send_message is say; a block
     # holds what the story adds up, such as total_of.
     def tell(member = nil, from: nil, &block)
@@ -250,10 +254,10 @@ module Storytelling
     # Storytelling.explain(Shop::Checkout).
     def explain
       fields = @chronicle.declared_fields.map { |name, default| default.is_a?(Proc) ? "#{name} (by its lambda)" : "#{name} (from #{@target}##{name} or @#{name})" }
-      at = ->(name, by) { (@by_method ? [name, by, by && "<#{by}>"] : ["steps", name, by && "<#{by}>"]).compact.join(".") }
+      at = ->(name, by) { (@by_method ? [@story[:name], name, by && "by #{by}", by && "<#{by}>"] : ["steps", name, by && "<#{by}>"]).compact.join(".") }
       steps = @steps.keys.map { |name| @step_by[name] ? "#{name}, told by its value's #{@step_by[name]}: #{at.call(name, @step_by[name])}" : "#{name}: #{at.call(name, nil)}" }
       by = @by.is_a?(Symbol) ? @by : "status"
-      ends = @by_method ? "#{@story[:name]}.outcome.<#{by}>" : "outcome.<#{by}>"
+      ends = @by_method ? "#{@story[:name]}.ending by #{by}.<#{by}>" : "outcome.<#{by}>"
       [
         "#{@target}##{@story[:name]} is told as a story, read with #{@target}#story.",
         "Kept with it: #{fields.empty? ? "nothing more" : fields.join(", ")}.",
@@ -271,18 +275,26 @@ module Storytelling
     #   narration:     summary: ...
     # read as the sections header:, outcome:, steps: and narration:.
     def by_sections(texts)
-      story = texts[@story[:name].to_s] || {}
+      name = @story[:name].to_s
+      story = texts[name] || {}
       by = (@by.is_a?(Symbol) ? @by : :status).to_s
-      steps = @steps.keys.to_h do |name|
-        entry = texts[name.to_s]
-        [name.to_s, (@step_by[name] && entry.is_a?(Hash)) ? entry[@step_by[name].to_s] : entry]
+      steps = @steps.keys.to_h do |step|
+        entry = story.key?(step.to_s) ? story[step.to_s] : texts[step.to_s]
+        field = @step_by[step]&.to_s
+        [step.to_s, (field && entry.is_a?(Hash)) ? (entry["by #{field}"] || entry[field]) : entry]
       end
-      known = [@story[:name].to_s, "narration", *steps.keys]
-      @unknown_sections = texts.keys - known
+      ending = story["ending by #{by}"] || story["outcome"] || story[by]
+      @unknown_sections = (texts.keys - [name, "narration", *steps.keys]).map { |key| "#{key}:" } +
+        (story.keys - ["header", "ending by #{by}", "outcome", by, *steps.keys]).map { |key| "#{name}.#{key}:" }
       @unsaid = []
-      @unsaid << "#{@story[:name]}.header: in the texts file but no header line in the script" if story["header"] && !@header_said
-      @unsaid << "#{@story[:name]}.outcome: in the texts file but no outcome line in the script" if story["outcome"] && !@outcome_said
-      {"header" => story["header"], "outcome" => story["outcome"] || story[by], "steps" => steps.compact, "narration" => texts["narration"]}.compact
+      @unsaid << "#{name}.header: in the texts file but no header line in the script" if story["header"] && !@header_said
+      @unsaid << "#{name}.#{story.key?("outcome") ? "outcome" : "ending by #{by}"}: in the texts file but no ending line in the script" if (story["outcome"] || story["ending by #{by}"]) && !@outcome_said
+      {"header" => story["header"], "outcome" => ending, "steps" => steps.compact, "narration" => narration_texts(texts["narration"])}.compact
+    end
+
+    # narration: last line: and when none:, or the older summary: and nothing:.
+    def narration_texts(texts)
+      texts && {"summary" => texts["last line"] || texts["summary"], "nothing" => texts["when none"] || texts["nothing"]}.compact
     end
 
     # What the texts file names that this script does not have: a step under
@@ -293,7 +305,7 @@ module Storytelling
       steps = @steps.keys.map(&:to_s)
       problems = (text(:steps) || {}).keys.reject { |name| steps.include?(name) }
         .map { |name| "steps.#{name} in the texts file: #{@target} has no step #{name}" }
-      problems += Array(@unknown_sections).map { |name| "#{name}: in the texts file: #{@target} tells no #{name}" }
+      problems += Array(@unknown_sections).map { |key| "#{key} in the texts file: #{@target} tells nothing by that name" }
       problems += Array(@unsaid)
       lines = Array(text(:header)) + [text(:narration, "summary")].compact
       lines.flat_map { |line| line.scan(/%\{([\w.]+)\}/).flatten }.uniq.each do |path|
@@ -454,7 +466,7 @@ module Storytelling
       # and %{chronicle.<method>}, such as %{chronicle.cost}.
       def header_values
         counts = @script.steps.keys.to_h { |name| [name, calls(name).size] }
-        values.merge(outcome: Whole.new(outcome), calls: counts, chronicle:)
+        values.merge(outcome: Whole.new(outcome), ending: Whole.new(outcome), calls: counts, chronicle:)
       end
 
       private

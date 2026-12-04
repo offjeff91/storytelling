@@ -1,31 +1,30 @@
-# The words of <%= class_name %>'s stories. Each %{...} is filled from what
-# that method returned, plus %{took}, %{error} and %{args}. A part in
-# [brackets] is left out when a value in it is nil, zero or empty.
-
-# story_for :<%= story_method %>: header, the lines above the steps; outcome, how
-# it ended, by the status of what <%= story_method %> returned.
+# The words of <%= class_name %>'s stories, laid out like the script:
+#   a method's name      the method (<%= story_method %>, and its steps inside it)
+#   by <field>           the member of its value that picks the line
+#   a value              one line for that value (other: for the rest)
+#   header, ending, last line, when none: when the line is told
+# Each %{...} is filled from what that method returned, plus %{took},
+# %{error} and %{args}. A part in [brackets] is left out when a value in it
+# is nil, zero or empty.
 <%= story_method %>:
   header:
     - "<%= class_name.demodulize %>"
-    - "%{outcome}"
-  outcome:
+    - "%{ending}"
+  ending by status:
     ok: "Done in %{took}."
     error: "Failed: %{error}"
     running: "Still running."
 <% steps.each do |name, member| -%>
 
 <% if member -%>
-# tell :<%= member %>, from: :<%= name %>: one line per call, by its value's <%= member %>.
-<%= name %>:
-  <%= member %>:
-    other: "<%= name.humanize %> (%{took})."
+  <%= name %>:
+    by <%= member %>:
+      other: "<%= name.humanize %> (%{took})."
 <% else -%>
-# step :<%= name %>: one line per call.
-<%= name %>: "<%= name.humanize %> (%{took})."
+  <%= name %>: "<%= name.humanize %> (%{took})."
 <% end -%>
 <% end -%>
 
-# narration on: <%= narrator %>: <%= narrator %>.narrate { ... }, after every story.
 narration:
-  summary: "In total: %{count} told, %{took}."
-  nothing: "Nothing was told."
+  last line: "In total: %{count} told, %{took}."
+  when none: "Nothing was told."

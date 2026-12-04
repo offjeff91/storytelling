@@ -184,13 +184,14 @@ class TextProblemsTest < Minitest::Test
 
   def test_a_header_or_outcome_section_the_script_does_not_say_is_told
     script = Storytelling::Script.new(Oven)
-    script.instance_variable_set(:@texts, {"call" => {"header" => ["Oven"], "outcome" => {"ok" => "Baked."}}})
+    script.instance_variable_set(:@texts, {"call" => {"header" => ["Oven"], "ending by status" => {"ok" => "Baked."}, "fry" => "Fried."}})
     script.story_for(:call) {}
 
     _, warned = capture_io { script.apply }
 
     assert_match(/call\.header: in the texts file but no header line/, warned)
-    assert_match(/call\.outcome: in the texts file but no outcome line/, warned)
+    assert_match(/call\.ending by status: in the texts file but no ending line/, warned)
+    assert_match(/call\.fry: in the texts file/, warned)
   end
 
   def test_unknown_steps_calls_and_methods_are_told_at_load
@@ -238,10 +239,14 @@ class ByMethodTest < Minitest::Test
     story_for :call do
       keep :driver
       header
-      outcome by: :status
-      tell :kind, from: :carry
+      ending by: :status
+      step :carry, by: :kind
     end
     texts "by_method.en.yml"
+  end
+
+  def test_the_narration_reads_its_last_line
+    assert_equal "Trips: 1.", ByMethodTest.narrate { Van.new("Ana").call }.to_s.lines.last
   end
 
   def test_the_texts_are_found_under_the_method_and_the_member

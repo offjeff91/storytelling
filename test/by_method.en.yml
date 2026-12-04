@@ -1,11 +1,12 @@
 call:
   header:
     - "Driver: %{driver}"
-    - "%{outcome}"
-  outcome:
+    - "%{ending}"
+  ending by status:
     late: "Late."
-carry:
-  kind:
-    boxes: "Carried boxes (%{weight.kg} kg)."
+  carry:
+    by kind:
+      boxes: "Carried boxes (%{weight.kg} kg)."
 narration:
-  summary: "Trips: %{count}."
+  last line: "Trips: %{count}."
+  when none: "No trips."
