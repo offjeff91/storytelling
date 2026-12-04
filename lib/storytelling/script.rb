@@ -41,7 +41,6 @@ module Storytelling
       @headers = []
       @outcomes = {}
       @totals = {}
-      @prices = {}
       @sayings = []
       @helpers = Module.new
     end
@@ -69,6 +68,19 @@ module Storytelling
       instance_eval(&steps) if steps
     end
     alias_method :story, :tell_story_of
+    alias_method :story_for, :tell_story_of
+
+    # Inside the story: tell :stop, from: :send_message is say; a block
+    # holds what the story adds up, such as total_of.
+    def tell(member = nil, from: nil, &block)
+      return instance_eval(&block) if block
+      say(member, from:)
+    end
+
+    # total_of send_message: :usage, the same as total "send_message.usage".
+    def total_of(**paths)
+      paths.each { |step, path| total("#{step}.#{path}") }
+    end
 
     # How a call of a step method reads: the block gets its value, its
     # duration as text, and its arguments.
@@ -100,8 +112,12 @@ module Storytelling
     end
 
     # A header line; without any, "Told: ok in 1.2 s, 3 steps."
-    def header(&line)
-      @headers << line
+    # With a block, a header line. With names, the fields the header tells,
+    # read from the object when the story starts (see fields):
+    #   header :question, history_size: 0
+    def header(*required, **optional, &line)
+      @headers << line if line
+      fields(*required, **optional) if required.any? || optional.any?
     end
 
     # How the story ended, by status: a text, or a lambda given the value
@@ -152,14 +168,6 @@ module Storytelling
       end
     end
 
-    # A cost on the chronicle (as:, cost by default): each member of what the
-    # chronicle answers to path (usage) times its price in the setting
-    # (settings[:pricing][:input_tokens]), over per, rounded to round places.
-    # nil without that setting or without the amounts.
-    def price(path, per: 1, as: :cost, setting: :pricing, round: 4)
-      @prices[as] = {path: path.to_s.split("."), per:, setting:, round:}
-    end
-
     # The fields of the chronicle the script makes, without naming it: the
     # same as fields inside record. A lambda default is read inside the
     # object when the story starts.
@@ -206,13 +214,6 @@ module Storytelling
       @totals.each_key do |name|
         chronicle.define_method(name) { total(name) } unless chronicle.method_defined?(name)
       end
-      @prices.each do |name, spec|
-        chronicle.define_method(name) do
-          prices = settings[spec[:setting]] or return
-          amounts = spec[:path].reduce(self) { |value, part| value&.public_send(part) } or return
-          (amounts.to_h.sum { |kind, n| n * prices.fetch(kind) } / spec[:per].to_f).round(spec[:round])
-        end
-      end
       script = self
       @target.narrates(@story[:name], as: chronicle, record_to: @record_to || -> { script.recorders },
         reader: @story[:reader] || default_reader, clock: @story[:clock] || default_clock,
@@ -227,7 +228,7 @@ module Storytelling
 
     # What Storytelling.configure set: the recorders built from log:,
     # logger:, tag:, file:, keep_for: and recorders: (see Recorders.build),
-    # and every other key as a setting, such as a price.
+    # and every other key as a setting.
     def configure(log: false, logger: nil, tag: nil, file: nil, keep_for: nil, recorders: [], **settings)
       tag ||= default_tag
       @recorders = recorders + Recorders.build(log:, logger:, tag:, file:, keep_for:, load: @chronicle.method(:from_h))
@@ -238,17 +239,17 @@ module Storytelling
 
     def settings = @settings || {}
 
-    def tell(chronicle) = Telling.new(self, chronicle).to_s
+    def text_of(chronicle) = Telling.new(self, chronicle).to_s
 
     def status_of(value)
       case @by
-      when nil then :ok
+      when nil then value.respond_to?(:status) ? value.status : :ok
       when Symbol then value.public_send(@by)
       else @by.call(value)
       end
     end
 
-    def total_of(chronicle, name)
+    def total_for(chronicle, name)
       spec = @totals.fetch(name) { raise ArgumentError, "#{chronicle.class} has no total named #{name}" }
       calls = chronicle.steps.select { |step| step.is_a?(Call) && step.name == spec[:from] }
       return calls.map { |call| spec[:by].call(call.value) }.reduce(spec[:start], :+) if spec[:by]

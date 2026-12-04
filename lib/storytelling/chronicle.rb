@@ -74,14 +74,14 @@ module Storytelling
     # In plain English. Without a story of its own, a subclass tells the
     # default one, Chronicle::Story.
     def story
-      script ? script.tell(self) : Chronicle::Story.new(self).to_s
+      script ? script.text_of(self) : Chronicle::Story.new(self).to_s
     end
 
     # A total its script declares (Script#total), such as tokens used.
     def total(name)
       raise ArgumentError, "#{self.class} has no script to total #{name}" unless script
 
-      script.total_of(self, name)
+      script.total_for(self, name)
     end
 
     # The settings given to Storytelling.configure for its class.

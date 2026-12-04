@@ -122,3 +122,46 @@ class UnnamedTest < Minitest::Test
     assert_equal [narration.subjects.first.story], narration.stories
   end
 end
+
+# The whole story in one block: story_for, header, tell.
+class StoryForTest < Minitest::Test
+  Weight = Data.define(:kg)
+  Load = Data.define(:kind, :weight)
+  Trip = Data.define(:status)
+
+  class Truck
+    def initialize(driver) = @driver = driver
+
+    def call
+      2.times { carry }
+      Trip.new(status: :late)
+    end
+
+    def carry = Load.new(kind: :boxes, weight: Weight.new(kg: 5))
+  end
+
+  Storytelling.tell Truck do
+    story_for :call do
+      header :driver
+
+      tell :kind, from: :carry
+
+      tell { total_of carry: :weight }
+    end
+  end
+
+  def test_the_block_declares_the_header_fields_the_steps_and_the_totals
+    truck = Truck.new("Ana")
+    truck.call
+    told = truck.story.told
+
+    assert_equal ["Ana", Weight.new(kg: 10), 2], [told.driver, told.weight, told.steps.size]
+  end
+
+  def test_without_say_the_status_comes_from_the_value
+    truck = Truck.new("Ana")
+    truck.call
+
+    assert_equal :late, truck.story.told.status
+  end
+end
