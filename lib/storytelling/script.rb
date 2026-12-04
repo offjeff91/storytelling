@@ -207,7 +207,8 @@ module Storytelling
     def apply
       raise ArgumentError, "the script for #{@target} needs a story: story :method_name" unless @story
       @sayings.each { |member, from| (from == @story[:name]) ? @by = member : step(from, by: member) }
-      @texts = by_sections(@texts) if @texts&.key?(@story[:name].to_s)
+      @by_method = @texts&.key?(@story[:name].to_s)
+      @texts = by_sections(@texts) if @by_method
       [@story[:name], *@steps.keys].each { |name| check(name) }
 
       chronicle = @story[:as] || made_record
@@ -237,12 +238,15 @@ module Storytelling
     # Storytelling.explain(Shop::Checkout).
     def explain
       fields = @chronicle.declared_fields.map { |name, default| default.is_a?(Proc) ? "#{name} (by its lambda)" : "#{name} (from #{@target}##{name} or @#{name})" }
-      steps = @steps.keys.map { |name| @step_by[name] ? "#{name}, told by its value's #{@step_by[name]}: steps.#{name}.<#{@step_by[name]}>" : "#{name}: steps.#{name}" }
+      at = ->(name, by) { (@by_method ? [name, by, by && "<#{by}>"] : ["steps", name, by && "<#{by}>"]).compact.join(".") }
+      steps = @steps.keys.map { |name| @step_by[name] ? "#{name}, told by its value's #{@step_by[name]}: #{at.call(name, @step_by[name])}" : "#{name}: #{at.call(name, nil)}" }
+      by = @by.is_a?(Symbol) ? @by : "status"
+      ends = @by_method ? "#{@story[:name]}.#{by}.<#{by}>" : "outcome.<#{by}>"
       [
         "#{@target}##{@story[:name]} is told as a story, read with #{@target}#story.",
         "Kept with it: #{fields.empty? ? "nothing more" : fields.join(", ")}.",
         "Steps: #{steps.empty? ? "none" : steps.join("; ")}.",
-        "Ends: outcome.<#{@by.is_a?(Symbol) ? @by : "status"}> of what #{@story[:name]} returns; outcome.error when it raises.",
+        "Ends: #{ends} of what #{@story[:name]} returns; its error when it raises.",
         ("Totals: #{@totals.keys.join(", ")}." if @totals.any?),
         ("Narrated by #{@narration[:on]}.#{@narration[:as]} { }." if @narration),
         "Texts: #{@texts_file || "none, a default story"}."
