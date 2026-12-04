@@ -142,7 +142,7 @@ class StoryForTest < Minitest::Test
 
   Storytelling.tell Truck do
     story_for :call do
-      keep :driver, :plate
+      keep :driver, :plate, :total
 
       tell :kind, from: :carry
 
@@ -197,7 +197,7 @@ class TextProblemsTest < Minitest::Test
   def test_unknown_steps_calls_and_methods_are_told_at_load
     script = Storytelling::Script.new(Oven)
     script.instance_variable_set(:@texts, {
-      "header" => ["%{calls.bake} %{calls.fry} %{chronicle.weight}"],
+      "header" => ["%{calls.bake} %{calls.fry} %{chronicle.weight} %{total}"],
       "steps" => {"bake" => "Baked.", "boil" => "Boiled."}
     })
     script.story_for(:call) { tell :itself, from: :bake }

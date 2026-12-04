@@ -133,6 +133,19 @@ a chronicle read back from a file tells the same story.
 method raises `ArgumentError` there, not later in silence. It wraps them
 with `Narrated`, from outside, and each keeps its visibility.
 
+## A whole app in one file
+
+```sh
+ruby examples/coffee_shop.rb
+```
+
+A coffee shop: each order pays, then makes each drink; a declined card,
+a drink with no milk left and a drink not on the menu each end their own
+way. The `Order` class knows nothing of storytelling; the script tells it
+from outside, and its words are YAML after `__END__`, at the bottom of the
+same file: with no texts file next to a script, storytelling reads them
+there. `CoffeeShop.narrate { }` tells every order, then the total charged.
+
 ## Starting a story in Rails
 
 ```sh

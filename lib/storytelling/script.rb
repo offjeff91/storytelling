@@ -250,7 +250,8 @@ module Storytelling
       @target.extend(Narrated) unless @target.is_a?(Narrated)
       @chronicle = chronicle
       @totals.each_key do |name|
-        chronicle.define_method(name) { total(name) } unless chronicle.method_defined?(name)
+        # Through the script, not total(name): a kept field may be named total.
+        chronicle.define_method(name) { script.total_for(self, name) } unless chronicle.method_defined?(name)
       end
       script = self
       @target.narrates(@story[:name], as: chronicle, record_to: @record_to || -> { script.recorders },
@@ -330,6 +331,7 @@ module Storytelling
       lines = Array(text(:header)) + Array(text(:footer)) + [text(:narration, "summary")].compact
       lines.flat_map { |line| line.scan(/%\{([\w.]+)\}/).flatten }.uniq.each do |path|
         kind, name = path.split(".")
+        next unless name
         problem =
           case kind
           when "calls" then "%{#{path}}: no step #{name}" unless steps.include?(name)
@@ -457,7 +459,7 @@ module Storytelling
           end
         lines = chronicle.steps.each_with_index.map { |step, index| "#{index + 1}. #{line_for(step)}" }
         feet = Array(@script.text(:footer)).map { |line| fill(line, header_values) }
-        [*heads, "", *lines, *(feet.any? ? ["", *feet] : [])].join("\n")
+        [heads, lines, feet].reject(&:empty?).map { |part| part.join("\n") }.join("\n\n")
       end
 
       def calls(name) = chronicle.steps.select { |step| step.is_a?(Call) && step.name == name }
