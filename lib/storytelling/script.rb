@@ -178,6 +178,12 @@ module Storytelling
       @texts = YAML.load_file(file)
     end
 
+    # Texts given as YAML text; where names it for explain.
+    def read_texts_from(yaml, where)
+      @texts_file = where
+      @texts = YAML.safe_load(yaml)
+    end
+
     # The text at keys in the texts file, or nil.
     def text(*keys) = @texts&.dig(*keys.map(&:to_s))
 
@@ -530,10 +536,17 @@ module Storytelling
   end
 
   # Declares a Script for target and applies it.
+  #
+  # The texts are in the file named like the script (shop.rb, shop.en.yml),
+  # or, for a script in one file, as YAML after its __END__.
   def self.tell(target, &block)
     script = Script.new(target)
-    texts = caller_locations(1, 1).first.path.sub(/\.rb\z/, ".en.yml")
-    script.read_texts(texts) if File.exist?(texts)
+    path = caller_locations(1, 1).first.path
+    texts = path.sub(/\.rb\z/, ".en.yml")
+    if File.exist?(texts) then script.read_texts(texts)
+    elsif File.exist?(path) && (after_end = File.read(path).split(/^__END__\n/, 2)[1])
+      script.read_texts_from(after_end, "#{path} (after __END__)")
+    end
     script.instance_eval(&block)
     script.apply
     script
