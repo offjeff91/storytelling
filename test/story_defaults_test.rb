@@ -40,3 +40,31 @@ class StoryDefaultsTest < Minitest::Test
     assert_equal [2, "Ana"], [ferry.ferry_trip.cars, ferry.ferry_trip.captain]
   end
 end
+
+class SayTest < Minitest::Test
+  Reply = Data.define(:mood)
+  Done = Data.define(:status)
+
+  class Chat
+    def call
+      greet
+      Done.new(status: :ok)
+    end
+
+    def greet = Reply.new(mood: :happy)
+  end
+
+  Storytelling.tell Chat do
+    story :call
+    say :mood, from: :greet
+    say :status, from: :call
+    texts "say_test.en.yml"
+  end
+
+  def test_say_picks_the_step_line_and_the_outcome_by_a_member
+    chat = Chat.new
+    chat.call
+
+    assert_equal "Told: Fine.\n\n1. Smiled.", chat.chronicle.story
+  end
+end

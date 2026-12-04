@@ -42,6 +42,7 @@ module Storytelling
       @outcomes = {}
       @totals = {}
       @prices = {}
+      @sayings = []
       @helpers = Module.new
     end
 
@@ -68,6 +69,14 @@ module Storytelling
     def step(name, by: nil, &line)
       @steps[name] = line
       @step_by[name] = by
+    end
+
+    # say :stop, from: :send_message: each call of send_message is a step,
+    # told by the line at steps.send_message.<its value's stop>. From the
+    # story's own method (say :status, from: :call), the story's end is told
+    # by outcome.<status>. The same as step name, by: and outcome by:.
+    def say(member, from:)
+      @sayings << [member, from]
     end
 
     # The text for a call of a step with no block, or nil.
@@ -166,6 +175,7 @@ module Storytelling
 
     def apply
       raise ArgumentError, "the script for #{@target} needs a story: story :method_name" unless @story
+      @sayings.each { |member, from| (from == @story[:name]) ? @by = member : step(from, by: member) }
       [@story[:name], *@steps.keys].each { |name| check(name) }
 
       chronicle = @story[:as] || made_record
