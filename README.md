@@ -4,15 +4,16 @@ Tell what your code did, step by step, in plain English. Listen to it from
 outside a block, and keep it in memory, a log or a file.
 
 With no setup at all, `Storytelling.watch { ... }` tells every call your
-code made inside the block. For code that runs every day, declare which
-method is the story and which are its steps, and only those are recorded,
-with their arguments, value, time and outcome. It was written for
+code made inside the block. For code that runs every day, write a script
+beside it: which method is the story, which are its steps, and what each
+value reads like. The classes themselves keep no line of storytelling. It was written for
 [tiny_agent](../tiny-agent), which uses it to tell each question an LLM
-agent answered, and it is written to be read like it: about 880 lines, no
+agent answered, and it is written to be read like it: about 1,060 lines, no
 dependencies.
 
 **Contents:**
 [Just watch](#just-watch) ·
+[A script](#a-script) ·
 [Declare it](#declare-it) ·
 [A story](#a-story) ·
 [Narrate the work](#narrate-the-work) ·
@@ -57,7 +58,60 @@ It only hears the thread that called it, and it slows every method call
 while it runs: use it to explore, and `Narrated` below for what runs in
 production.
 
+## A script
+
+```ruby
+# lib/checkout_story.rb: Checkout itself knows nothing of this.
+Storytelling.tell Checkout do
+  story :call, with: -> { {} }            # as: a Chronicle, reader: :chronicle
+
+  step(:pay) { |receipt, took| "Paid #{receipt.amount} (#{took})." }
+  step(:ship) { |label, took, carrier| "Shipped with #{carrier} (#{took})." }
+
+  outcome by: :status,
+    ok: "Delivered.",
+    timeout: ->(result) { "The post took #{plural(result.days, "day")}." },
+    error: ->(message) { "Failed: #{message}" }
+
+  total :paid, from: :pay, by: ->(receipt) { receipt.amount }
+end
+
+checkout.call
+puts checkout.chronicle.story
+checkout.chronicle.total(:paid)  # => 1250
+```
+
+```
+Told: Delivered.
+
+1. Paid 1250 (800 ms).
+2. Shipped with Post (400 ms).
+```
+
+| In the script | What it says |
+|---|---|
+| `story name, as:, with:, reader:, clock:` | The method that is the whole story. Without `as:`, its chronicle is a new class, `Checkout::Told`. |
+| `step(name) { \|value, took, *args\| }` | What a call reads like: its value, its duration as text (`"800 ms"`), its arguments. A step without a block reads like the default story. |
+| `outcome by:, **sayings` | The end of the story, by status: `by:` reads the status from the value (a method name or a lambda); each saying is a text, or a lambda given the value (the error message for `:error`). `:running` is the text while it runs. |
+| `total name, from:, by:, start: 0` | A sum over the calls of one step, with `+`: `chronicle.total(name)`. |
+| `header { }` | A header line; without any, `Told: <outcome>`. |
+| `helpers { def ... }` | Methods for the blocks. |
+
+The blocks run when someone reads the story, with the `Format` helpers,
+`chronicle`, `step` (the call being told), `calls(name)`, `total(name)`
+and `outcome`. Until then the chronicle keeps raw values: each call is a
+`Storytelling::Call` with its arguments, value and duration, and the
+story's value is `chronicle.value`. `to_h` saves them through `Plain`, so
+a chronicle read back from a file tells the same story.
+
+`tell` checks the methods when the script loads: a misspelled or renamed
+method raises `ArgumentError` there, not later in silence. It wraps them
+with `Narrated`, from outside, and each keeps its visibility.
+
 ## Declare it
+
+The same, written inside the class:
+
 
 ```ruby
 class Checkout
@@ -249,7 +303,7 @@ Delivery.from_h(JSON.parse(JSON.generate(delivery.to_h), symbolize_names: true))
 | It gives | What it does |
 |---|---|
 | `fields :a, b: default` | Keywords for `new` (a missing or unknown one raises `ArgumentError`), readers, and a place in `to_h`. |
-| `started_at`, `finished_at`, `status`, `error`, `steps` | The record. `steps` is an array to add to. |
+| `started_at`, `finished_at`, `status`, `error`, `steps`, `value` | The record; `value` is what the story returned. `steps` is an array to add to. |
 | `finished(value, at:)`, `failed(error, at:)` | What `narrate` calls. The status comes from `status_of(value)`, `:ok` unless the subclass says otherwise; a failure is `:error`, with `"IOError: disk full"` in `error`. |
 | `finish(status, at:, error: nil)` | Ends it by hand. |
 | `ok?`, `duration` | `status == :ok`; seconds from start to end, or `nil` while it runs. |
@@ -354,6 +408,7 @@ same file are not coordinated: for that, write a recorder for a database.
 | `Storytelling::Story` | Class: `header { }`, `step(StepClass) { \|step\| }`, `headers`, `step_lines`. Instance: `new(subject)`, `to_s`, and private `subject` and `step_texts`. |
 | `Storytelling::Format` | `MAX_TEXT` (200), `quote`, `cut`, `seconds`, `number`, `plural`, `list`, `article`, `ordinal`, `ago`. |
 | `Storytelling.watch(root: Dir.pwd, depth: 2) { }` | A `Narration` of one `Watch::Watched` chronicle of the block's calls. |
+| `Storytelling.tell(Class) { }` | See [A script](#a-script); returns the `Script`. |
 | `Storytelling::Narrated` | `narrates(name, as:, with:, reader:, clock:)`, `step(name, as:)`; `Narrated::CURRENT` (the fiber storage key). |
 | `Storytelling::Call` | `name`, `args`, `value`, `duration`, the default step. |
 | `Storytelling::Narrator` | Private `narrate(subject, clock: -> { Time.now }) { }` and `timed(clock: -> { Time.now }) { }`; `Narrator::Unfinished`. |
@@ -365,6 +420,9 @@ same file are not coordinated: for that, write a recorder for a database.
 
 ## Design decisions
 
+- **A script beside the code.** `tell` keeps every line of telling out
+  of the classes it tells. It keeps raw values and tells them only when
+  read, so the words can change without touching saved records.
 - **Watch to explore, declare to keep.** `watch` needs nothing but
   costs time on every call and records everything; `Narrated` costs only
   on the declared methods. One gem, two prices, the same stories.
