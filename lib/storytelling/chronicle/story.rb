@@ -17,7 +17,7 @@ module Storytelling
       header { where_the_time_went }
 
       step(Call) do |call|
-        "#{call.name}(#{call.args.map(&:inspect).join(", ")}) took #{seconds(call.duration)}: #{cut(call.value.inspect)}"
+        "#{call.name}(#{cut(call.args.map(&:inspect).join(", "), 80)}) took #{seconds(call.duration)}: #{cut(call.value.inspect)}"
       end
 
       step(Object) do |other|
