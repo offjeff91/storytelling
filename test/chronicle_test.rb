@@ -87,4 +87,33 @@ class ChronicleTest < Minitest::Test
     assert_equal [chronicle], heard
     assert_equal 2, chronicle.duration
   end
+
+  def test_without_a_story_of_its_own_it_tells_the_default_one
+    chronicle = Storytelling::Chronicle.new(started_at: START)
+    chronicle.steps << Storytelling::Call.new(name: :pay, args: [42], value: :paid, duration: 0.9)
+    chronicle.steps << Packed.new(boxes: 2)
+    chronicle.finished(:done, at: START + 1.2)
+
+    assert_equal <<~STORY.chomp, chronicle.story
+      Chronicle: ok in 1.2 s, 2 steps.
+
+      1. pay(42) took 900 ms: :paid
+      2. Packed
+    STORY
+  end
+
+  def test_the_default_story_tells_a_failure_and_a_run_in_progress
+    failed = Storytelling::Chronicle.new(started_at: START)
+    failed.failed(IOError.new("disk full"), at: START + 0.5)
+    running = Storytelling::Chronicle.new(started_at: START)
+
+    assert_equal "Chronicle: failed in 500 ms: IOError: disk full", failed.story.lines.first.chomp
+    assert_equal "Chronicle: still running, 0 steps so far.", running.story.lines.first.chomp
+  end
+
+  def test_a_call_keeps_arguments_and_value_as_strings_in_its_hash
+    call = Storytelling::Call.new(name: :pay, args: [Packed.new(boxes: 1)], value: :paid, duration: 0.1)
+
+    assert_equal({type: "call", name: "pay", args: ["#<data ChronicleTest::Packed boxes=1>"], value: ":paid", duration: 0.1}, call.to_h)
+  end
 end

@@ -50,6 +50,12 @@ module Storytelling
       status == :ok
     end
 
+    # In plain English. Without a story of its own, a subclass tells the
+    # default one, Chronicle::Story.
+    def story
+      Chronicle::Story.new(self).to_s
+    end
+
     # Seconds from start to end, or nil while it runs.
     def duration
       finished_at && finished_at - started_at
@@ -92,3 +98,5 @@ module Storytelling
     def step_to_h(step) = step.to_h
   end
 end
+
+require_relative "chronicle/story"

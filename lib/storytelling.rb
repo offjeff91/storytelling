@@ -1,6 +1,7 @@
 require_relative "storytelling/version"
 require_relative "storytelling/format"
 require_relative "storytelling/story"
+require_relative "storytelling/call"
 require_relative "storytelling/chronicle"
 require_relative "storytelling/narrator"
 require_relative "storytelling/narration"
