@@ -39,6 +39,33 @@ class RecordersTest < Minitest::Test
     assert_equal 1, memory.last.number
   end
 
+  def test_build_with_no_settings_has_no_recorders
+    assert_empty Storytelling::Recorders.build
+  end
+
+  def test_build_makes_a_log_and_a_file_from_settings
+    output = StringIO.new
+    in_a_file(keep_for: 7) do |example|
+      log, file = Storytelling::Recorders.build(log: true, logger: Logger.new(output), tag: "shop",
+        file: example.path, keep_for: 7, load: Order.method(:from_h))
+
+      Storytelling::Recorders.record(order(1), to: [log, file])
+
+      assert_match(/\[shop\]\nOrder 1/, output.string)
+      assert_equal [order(1)], file.records
+    end
+  end
+
+  def test_build_log_without_a_logger_writes_to_stdout
+    assert_output(/Order 1/) { Storytelling::Recorders.build(log: true).first.record(order(1)) }
+  end
+
+  def test_build_rejects_keep_for_without_a_file
+    error = assert_raises(ArgumentError) { Storytelling::Recorders.build(keep_for: 7) }
+
+    assert_equal "keep_for: needs file: to know which file to clean", error.message
+  end
+
   def test_memory_keeps_the_last_records_up_to_its_limit
     memory = Storytelling::Recorders::Memory.new(limit: 2)
 
