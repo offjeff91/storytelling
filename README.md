@@ -101,8 +101,21 @@ Told: Delivered.
 | `header { }` | A header line; without any, `Told: <outcome>`. |
 | `record "Shop::Delivery" do ... end` | Makes the chronicle class and names it; the block is its body: `fields`, and methods such as `def paid = total(:paid)`. |
 | `narration on: Shop do ... end` | Defines `Shop.narrate { }`, a `Narration` of this script's chronicles; the block is its body, such as a private `summary`. |
-| `record_to { [recorders] }` | Hands each chronicle to these recorders when its story ends, also after an error. Asked again each time. |
+| `record_to { [recorders] }` | Hands each chronicle to these recorders when its story ends, also after an error. Asked again each time. Without it, the recorders set by `Storytelling.configure`. |
 | `helpers { def ... }` | Methods for the blocks. |
+
+Where the chronicles go is set apart from the script, at boot:
+
+```ruby
+Storytelling.configure Shop::Delivery, log: true, file: "log/deliveries.jsonl", keep_for: 7, fee: 2.5
+Shop::Delivery.settings[:fee]  # => 2.5, any other key is a setting the script can read
+```
+
+`log:`, `logger:`, `tag:` (by default the first name in snake case,
+`shop`), `file:`, `keep_for:` and `recorders:` become the script's
+recorders, as with `Recorders.build`; saved chronicles read back through
+the class's `from_h`. Configuring again replaces it all;
+`Storytelling.configure(Shop::Delivery)` with no keys sets nothing.
 
 The blocks run when someone reads the story, with the `Format` helpers,
 `chronicle`, `step` (the call being told), `calls(name)`, `total(name)`
@@ -416,6 +429,7 @@ same file are not coordinated: for that, write a recorder for a database.
 | `Storytelling::Format` | `MAX_TEXT` (200), `quote`, `cut`, `seconds`, `number`, `plural`, `list`, `article`, `ordinal`, `ago`. |
 | `Storytelling.watch(root: Dir.pwd, depth: 2) { }` | A `Narration` of one `Watch::Watched` chronicle of the block's calls. |
 | `Storytelling.tell(Class) { }` | See [A script](#a-script); returns the `Script`. |
+| `Storytelling.configure(ChronicleClass, log:, logger:, tag:, file:, keep_for:, recorders:, **settings)` | Where a script's chronicles are recorded, and its settings: `ChronicleClass.settings`. |
 | `Storytelling::Narrated` | `narrates(name, as:, with:, reader:, clock:)`, `step(name, as:)`; `Narrated::CURRENT` (the fiber storage key). |
 | `Storytelling::Call` | `name`, `args`, `value`, `duration`, the default step. |
 | `Storytelling::Narrator` | Private `narrate(subject, clock: -> { Time.now }) { }` and `timed(clock: -> { Time.now }) { }`; `Narrator::Unfinished`. |

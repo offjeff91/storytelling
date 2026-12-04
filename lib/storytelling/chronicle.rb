@@ -32,6 +32,9 @@ module Storytelling
       inherited.merge(own_fields)
     end
 
+    # The settings given to Storytelling.configure for this class.
+    def self.settings = Script.for(self)&.settings || {}
+
     def self.own_fields = @own_fields ||= {}
     private_class_method :own_fields
 

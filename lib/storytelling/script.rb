@@ -147,11 +147,27 @@ module Storytelling
 
       chronicle = @story[:as] || made_record
       @target.extend(Narrated) unless @target.is_a?(Narrated)
-      @target.narrates(@story[:name], as: chronicle, record_to: @record_to, **@story.slice(:reader, :with, :clock))
+      @chronicle = chronicle
+      script = self
+      @target.narrates(@story[:name], as: chronicle, record_to: @record_to || -> { script.recorders },
+        **@story.slice(:reader, :with, :clock))
       @steps.each_key { |name| @target.step(name) }
       Script.registry[chronicle] = self
       make_narration(chronicle) if @narration
     end
+
+    # What Storytelling.configure set: the recorders built from log:,
+    # logger:, tag:, file:, keep_for: and recorders: (see Recorders.build),
+    # and every other key as a setting, such as a price.
+    def configure(log: false, logger: nil, tag: nil, file: nil, keep_for: nil, recorders: [], **settings)
+      tag ||= default_tag
+      @recorders = recorders + Recorders.build(log:, logger:, tag:, file:, keep_for:, load: @chronicle.method(:from_h))
+      @settings = settings
+    end
+
+    def recorders = @recorders || []
+
+    def settings = @settings || {}
 
     def tell(chronicle) = Telling.new(self, chronicle).to_s
 
@@ -170,6 +186,9 @@ module Storytelling
     end
 
     private
+
+    # "tiny_agent" for TinyAgent::Trace: the first name, in snake case.
+    def default_tag = @chronicle.name.to_s.split("::").first.gsub(/(?<=[a-z0-9])(?=[A-Z])/, "_").downcase
 
     def made_record
       return @target.const_set(:Told, Class.new(Chronicle)) unless @record
@@ -280,6 +299,17 @@ module Storytelling
         end
       end
     end
+  end
+
+  # Sets where chronicle_class's chronicles are recorded, and its other
+  # settings (Script#configure); without keys, back to nothing set.
+  #
+  #   Storytelling.configure Shop::Delivery, log: true, file: "log/deliveries.jsonl", keep_for: 7, fee: 2.5
+  #   Shop::Delivery.settings[:fee] # => 2.5
+  def self.configure(chronicle_class, **options)
+    script = Script.for(chronicle_class)
+    raise ArgumentError, "no script tells #{chronicle_class}: load it before configuring" unless script
+    script.configure(**options)
   end
 
   # Declares a Script for target and applies it.

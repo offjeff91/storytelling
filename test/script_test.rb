@@ -162,4 +162,20 @@ class ScriptTest < Minitest::Test
     assert_equal "6 boxes in all.", narration.to_s.lines.last
     assert_equal narration.subjects, MEMORY.records.last(2)
   end
+
+  def test_configure_records_without_record_to_and_keeps_settings
+    memory = Storytelling::Recorders::Memory.new
+    Storytelling.configure(Post::Told, recorders: [memory], fee: 2.5)
+    post = Post.new(1)
+    post.call
+
+    assert_equal [post.delivery], memory.records
+    assert_equal 2.5, Post::Told.settings[:fee]
+  ensure
+    Storytelling.configure(Post::Told)
+  end
+
+  def test_configure_needs_a_script
+    assert_raises(ArgumentError) { Storytelling.configure(Storytelling::Chronicle, log: true) }
+  end
 end
