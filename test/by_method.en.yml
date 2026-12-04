@@ -1,0 +1,11 @@
+call:
+  header:
+    - "Driver: %{driver}"
+    - "%{outcome}"
+  status:
+    late: "Late."
+carry:
+  kind:
+    boxes: "Carried boxes (%{weight.kg} kg)."
+narration:
+  summary: "Trips: %{count}."

@@ -201,3 +201,32 @@ class ExplainTest < Minitest::Test
     assert_includes text, "Totals: weight."
   end
 end
+
+# A texts file laid out like the script: call:, carry:, narration:.
+class ByMethodTest < Minitest::Test
+  class Van
+    def initialize(driver) = @driver = driver
+
+    def call
+      2.times { carry }
+      StoryForTest::Trip.new(status: :late)
+    end
+
+    def carry = StoryForTest::Load.new(kind: :boxes, weight: StoryForTest::Weight.new(kg: 5))
+  end
+
+  Storytelling.tell Van do
+    story_for :call do
+      header :driver
+      tell :kind, from: :carry
+    end
+    texts "by_method.en.yml"
+  end
+
+  def test_the_texts_are_found_under_the_method_and_the_member
+    van = Van.new("Ana")
+    van.call
+
+    assert_equal "Driver: Ana\nLate.\n\n1. Carried boxes (5 kg).\n2. Carried boxes (5 kg).", van.story
+  end
+end

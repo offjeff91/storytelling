@@ -207,6 +207,7 @@ module Storytelling
     def apply
       raise ArgumentError, "the script for #{@target} needs a story: story :method_name" unless @story
       @sayings.each { |member, from| (from == @story[:name]) ? @by = member : step(from, by: member) }
+      @texts = by_sections(@texts) if @texts&.key?(@story[:name].to_s)
       [@story[:name], *@steps.keys].each { |name| check(name) }
 
       chronicle = @story[:as] || made_record
@@ -248,6 +249,23 @@ module Storytelling
       ].compact.join("\n")
     end
 
+    # A texts file laid out like the script, by method:
+    #   call:          header: [...], status: {ok: ...}
+    #   send_message:  stop: {done: ...}
+    #   narration:     summary: ...
+    # read as the sections header:, outcome:, steps: and narration:.
+    def by_sections(texts)
+      story = texts[@story[:name].to_s] || {}
+      by = (@by.is_a?(Symbol) ? @by : :status).to_s
+      steps = @steps.keys.to_h do |name|
+        entry = texts[name.to_s]
+        [name.to_s, (@step_by[name] && entry.is_a?(Hash)) ? entry[@step_by[name].to_s] : entry]
+      end
+      known = [@story[:name].to_s, "narration", *steps.keys]
+      @unknown_sections = texts.keys - known
+      {"header" => story["header"], "outcome" => story[by], "steps" => steps.compact, "narration" => texts["narration"]}.compact
+    end
+
     # What the texts file names that this script does not have: a step under
     # steps:, %{calls.<step>}, %{chronicle.<method>}, %{total.<name>}. Told
     # at load, so a typo shows before a story is.
@@ -256,6 +274,7 @@ module Storytelling
       steps = @steps.keys.map(&:to_s)
       problems = (text(:steps) || {}).keys.reject { |name| steps.include?(name) }
         .map { |name| "steps.#{name} in the texts file: #{@target} has no step #{name}" }
+      problems += Array(@unknown_sections).map { |name| "#{name}: in the texts file: #{@target} tells no #{name}" }
       lines = Array(text(:header)) + [text(:narration, "summary")].compact
       lines.flat_map { |line| line.scan(/%\{([\w.]+)\}/).flatten }.uniq.each do |path|
         kind, name = path.split(".")
