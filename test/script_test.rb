@@ -71,6 +71,31 @@ class ScriptTest < Minitest::Test
     assert_equal post.delivery.story, Post::Told.from_h(json).story
   end
 
+  class Parcel
+    def call = Result.new(status: @status, days: 4)
+
+    def initialize(status) = @status = status
+  end
+
+  Storytelling.tell Parcel do
+    story :call
+    texts "fixtures/parcel.en.yml"
+    outcome by: :status, with: -> { {days: plural(chronicle.value.days, "day")} }
+  end
+
+  def test_outcomes_can_come_from_a_texts_file
+    late = Parcel.new(:late)
+    late.call
+    lost = Parcel.new(:lost)
+    lost.call
+    odd = Parcel.new(:odd)
+    odd.call
+
+    assert_equal "Told: Late by 4 days.", late.chronicle.story.lines.first.chomp
+    assert_equal "Told: Lost.", lost.chronicle.story.lines.first.chomp
+    assert_match(/\ATold: odd in/, odd.chronicle.story)
+  end
+
   def test_a_missing_method_fails_when_the_script_loads
     error = assert_raises(ArgumentError) do
       Storytelling.tell(Class.new { def call = 1 }) do

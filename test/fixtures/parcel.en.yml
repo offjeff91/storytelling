@@ -1,0 +1,3 @@
+outcome:
+  late: "Late by %{days}."
+  lost: "Lost."

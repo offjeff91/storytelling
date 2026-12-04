@@ -1,3 +1,5 @@
+require "yaml"
+
 module Storytelling
   # Tells a class's work from outside it: the class keeps no line of
   # storytelling, and one script says which method is the story, which
@@ -62,10 +64,29 @@ module Storytelling
     # How the story ended, by status: a text, or a lambda given the value
     # (the error message for :error). by: reads the status from the value,
     # a method name or a lambda; :running is the text while it runs.
-    def outcome(by: nil, **sayings)
+    # A status with no saying here is looked up in the texts file, under
+    # outcome:, and its %{name} parts filled from what with: returns.
+    def outcome(by: nil, with: nil, **sayings)
       @by = by
+      @outcome_values = with
       @outcomes = sayings
     end
+
+    # A YAML file of texts, like a Rails locale, relative to the script's
+    # file:
+    #
+    #   outcome:
+    #     ok: "Answer: %{answer}"
+    #     refused: "The model refused to answer."
+    def texts(path)
+      base = File.dirname(caller_locations(1, 1).first.path)
+      @texts = YAML.load_file(File.expand_path(path, base))
+    end
+
+    # The text at keys in the texts file, or nil.
+    def text(*keys) = @texts&.dig(*keys.map(&:to_s))
+
+    attr_reader :outcome_values
 
     # A sum over the calls of one step: by: reads each value, start: is
     # where the sum begins (0 by default; anything with +).
@@ -176,9 +197,12 @@ module Storytelling
 
       def outcome
         status = chronicle.status || :running
-        saying = @script.outcomes.fetch(status) { return default_outcome }
-        return saying unless saying.respond_to?(:call)
-        instance_exec((status == :error) ? chronicle.error : chronicle.value, &saying)
+        saying = @script.outcomes.fetch(status) { @script.text(:outcome, status) }
+        return default_outcome unless saying
+        return instance_exec((status == :error) ? chronicle.error : chronicle.value, &saying) if saying.respond_to?(:call)
+
+        values = @script.outcome_values
+        values ? format(saying, **instance_exec(&values)) : saying
       end
 
       private

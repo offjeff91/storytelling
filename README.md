@@ -93,6 +93,8 @@ Told: Delivered.
 | `story name, as:, with:, reader:, clock:` | The method that is the whole story. Without `as:`, its chronicle is a new class, `Checkout::Told`. |
 | `step(name) { \|value, took, *args\| }` | What a call reads like: its value, its duration as text (`"800 ms"`), its arguments. A step without a block reads like the default story. |
 | `outcome by:, **sayings` | The end of the story, by status: `by:` reads the status from the value (a method name or a lambda); each saying is a text, or a lambda given the value (the error message for `:error`). `:running` is the text while it runs. |
+| `texts "story.en.yml"` | A YAML file of texts, like a Rails locale, relative to the script. A status with no saying in `outcome` reads `outcome.<status>` there, filled with `format`: `"Late by %{days}."`. |
+| `outcome by:, with: -> { {days: ...} }` | `with:` gives the values for the `%{...}` parts, computed inside the telling. |
 | `total name, from:, by:, start: 0` | A sum over the calls of one step, with `+`: `chronicle.total(name)`. |
 | `header { }` | A header line; without any, `Told: <outcome>`. |
 | `record "Shop::Delivery" do ... end` | Makes the chronicle class and names it; the block is its body: `fields`, and methods such as `def paid = total(:paid)`. |
