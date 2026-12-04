@@ -8,7 +8,7 @@ code made inside the block. For code that runs every day, write a script
 beside it: which method is the story, which are its steps, and what each
 value reads like. The classes themselves keep no line of storytelling. It was written for
 [tiny_agent](../tiny-agent), which uses it to tell each question an LLM
-agent answered, and it is written to be read like it: about 1,100 lines, no
+agent answered, and it is written to be read like it: about 1,200 lines, no
 dependencies.
 
 **Contents:**
@@ -96,6 +96,7 @@ Told: Delivered.
 | `outcome by: :status` | With texts in a file named like the script, `checkout_story.en.yml` next to `checkout_story.rb`, a status with no saying reads `outcome.<status>` there. Its `%{...}` parts are filled with no code: the members of the story's value (`%{status}`, `%{text}`...), the chronicle's fields, `%{error}` and `%{took}`; strings cut to 200 characters. `with: -> { {} }` adds values; `texts "other.yml"` names another file. |
 | `step :pack, by: :kind` | With no block, the line comes from the texts file: `steps.pack.<kind>`, or `steps.pack.other`; without `by:`, `steps.pack` itself. Its `%{...}` parts are the value's members, `%{took}` and `%{args}`. A dotted part reads further in, through arrays: `%{boxes.label}` is every box's label, joined by commas; a hash reads as JSON. |
 | `header:` in the texts file | A list of header lines, used when the script declares no `header` block. They can use what outcome texts can, plus `%{outcome}`, `%{calls.pack}` (how many calls of a step) and `%{chronicle.grams}` (any method of the chronicle). Integers read with commas. A part in `[brackets]` is left out when a value in it is nil, zero or empty: `"Took %{took}[, cost $%{chronicle.cost}]."` |
+| `narration:` in the texts file | `summary:` closes `owner.narrate { }` (`%{count}`, `%{took}`, `%{total.<name>}`, the sum of a value over the stories); `nothing:` is the text when none was told. |
 | `total name, from:, by:, start: 0` | A sum over the calls of one step, with `+`: `chronicle.total(name)`. |
 | `header { }` | A header line; without any, `Told: <outcome>`. |
 | `record "Shop::Delivery" do ... end` | Makes the chronicle class and names it; the block is its body: `fields`, and methods such as `def paid = total(:paid)`. |

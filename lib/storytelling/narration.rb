@@ -13,6 +13,20 @@ module Storytelling
 
     attr_reader :subjects, :value
 
+    # Takes the summary and the nothing-told text from a texts file's
+    # narration: section. The summary can use %{count}, %{took} (all the
+    # durations) and %{total.<name>}, the sum of that value over the
+    # subjects (see total).
+    def self.told_with(texts)
+      include Filling
+
+      define_method(:summary) do
+        fill(texts["summary"], {count: subjects.size, took: seconds(duration), total: ->(name) { total(name) }}) if texts["summary"]
+      end
+      define_method(:nothing_told) { texts["nothing"] || super() }
+      private :summary, :nothing_told
+    end
+
     def self.narrate(only: nil)
       value = nil
       heard = Storytelling.listen { value = yield }

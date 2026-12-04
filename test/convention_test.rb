@@ -22,10 +22,14 @@ class ConventionTest < Minitest::Test
       def grams = 1234
 
       def lost = nil
+
+      def boxes = total(:boxes)
     end
     story :call
     step :pack, by: :kind
     outcome by: :status
+    total :boxes, from: :pack, by: ->(packed) { packed.boxes.size }
+    narration on: ConventionTest
   end
 
   def test_step_lines_come_from_the_file_by_a_member_with_dotted_values
@@ -51,5 +55,12 @@ class ConventionTest < Minitest::Test
 
     assert_match(/\ASlow \(\d+ ms\): x+\.\.\. after 2 packs, 1,234 grams\z/, header[0])
     assert_equal "Nothing lost.", header[1]
+  end
+
+  def test_the_narration_texts_come_from_the_file
+    narration = ConventionTest.narrate { 2.times { Job.new.call } }
+
+    assert_match(/\AIn all: jobs: 2, \d+ ms, boxes: 4\.\z/, narration.to_s.lines.last)
+    assert_equal "No jobs.", ConventionTest.narrate {}.to_s
   end
 end

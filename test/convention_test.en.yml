@@ -8,3 +8,6 @@ steps:
   pack:
     full: "Packed %{boxes.label} (%{took}), given %{args}."
     other: "Nothing to pack."
+narration:
+  summary: "In all: jobs: %{count}, %{took}, boxes: %{total.boxes}[, lost: %{total.lost}]."
+  nothing: "No jobs."

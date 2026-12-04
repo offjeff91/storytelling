@@ -1,4 +1,3 @@
-require "json"
 require "yaml"
 
 module Storytelling
@@ -184,6 +183,7 @@ module Storytelling
 
     def make_narration(chronicle)
       narration = chronicle.const_set(:Narration, Class.new(Narration))
+      narration.told_with(text(:narration)) if text(:narration)
       narration.class_eval(&@narration[:body]) if @narration[:body]
       @narration[:on].define_singleton_method(@narration[:as]) { |&block| narration.narrate(only: chronicle, &block) }
     end
@@ -198,7 +198,7 @@ module Storytelling
     # chronicle, step (the call being told), calls(name), total(name) and
     # outcome.
     class Telling
-      include Format
+      include Filling
 
       # A text already told, such as the outcome: shown whole, not cut.
       Whole = Data.define(:text) do
@@ -254,16 +254,6 @@ module Storytelling
         values.merge(outcome: Whole.new(outcome), calls: counts, chronicle:)
       end
 
-      # Puts values into the %{name} parts of text. A dotted name reads
-      # further in, through arrays; an array is shown joined by commas, a
-      # hash as JSON, an integer with commas, and a string cut to MAX_TEXT
-      # characters. A part in [brackets] is left out when any value in it
-      # is nil, zero or empty: "Took 2 s[, cost $%{cost}]."
-      def fill(text, values)
-        text.gsub(/\[([^\[\]]*)\]/) { |part| blank_in?(part, values) ? "" : part[1..-2] }
-          .gsub(/%\{([\w.]+)\}/) { shown(look_up(Regexp.last_match(1), values, text)) }
-      end
-
       private
 
       def line_for(step)
@@ -278,38 +268,7 @@ module Storytelling
         fill(text, {**members(step.value), took: seconds(step.duration), args: step.args})
       end
 
-      def look_up(path, values, text)
-        first, *rest = path.split(".")
-        found = values.fetch(first.to_sym) { raise KeyError, "no value for %{#{first}} in #{text.inspect}" }
-        rest.reduce(found) { |item, name| item.nil? ? nil : dig(item, name) }
-      end
-
-      def blank_in?(part, values)
-        part.scan(/%\{([\w.]+)\}/).flatten.any? do |path|
-          found = look_up(path, values, part)
-          found.nil? || found == 0 || (found.respond_to?(:empty?) && found.empty?)
-        end
-      end
-
       def members(value) = (value.is_a?(Data) || value.is_a?(Struct)) ? value.to_h : {}
-
-      def dig(item, name)
-        case item
-        when Array then item.map { |each| dig(each, name) }
-        when Hash then item[name.to_sym]
-        else item.public_send(name)
-        end
-      end
-
-      def shown(item)
-        case item
-        when Array then item.map { |each| shown(each) }.join(", ")
-        when Hash then JSON.generate(item)
-        when Integer then number(item)
-        when String then cut(item)
-        else item.to_s
-        end
-      end
 
       def kind = chronicle.class.name.to_s.split("::").last
 
