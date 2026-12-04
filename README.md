@@ -7,7 +7,7 @@ It takes from your code what code can show, and asks you only for the
 rest: declare which method is the story and which are its steps, and every
 call is recorded with its arguments, value, time and outcome. It was written for
 [tiny_agent](../tiny-agent), which uses it to tell each question an LLM
-agent answered, and it is written to be read like it: about 700 lines, no
+agent answered, and it is written to be read like it: about 790 lines, no
 dependencies.
 
 **Contents:**
@@ -192,26 +192,12 @@ receipt, duration = timed(clock:) { gateway.charge(@order) }
 
 ## A chronicle
 
-Rather than writing `finished` and `failed` yourself, inherit
-`Storytelling::Chronicle`: the record of work done in steps, ready for
-`narrate` and for the recorders.
+`Storytelling::Chronicle` is the record `narrates` keeps: when it started
+and ended, how it ended, and its steps. A subclass declares its own fields:
 
 ```ruby
 class Delivery < Storytelling::Chronicle
-  attr_reader :address
-
-  def initialize(address:, **chronicle)
-    super(**chronicle)
-    @address = address
-  end
-
-  def story = DeliveryStory.new(self).to_s
-
-  def to_h = {address:, **super}
-
-  def self.fields_from_h(hash) = {address: hash[:address]}
-
-  def self.step_from_h(step) = Packed.new(**step)
+  fields :address, boxes: 1   # required, and optional with a default
 
   private
 
@@ -219,16 +205,26 @@ class Delivery < Storytelling::Chronicle
 end
 
 delivery = Delivery.new(address: "Main St", started_at: Time.now)
+delivery.boxes            # => 1
 delivery.steps << Packed.new(boxes: 2)
+Delivery.from_h(JSON.parse(JSON.generate(delivery.to_h), symbolize_names: true))
 ```
 
 | It gives | What it does |
 |---|---|
+| `fields :a, b: default` | Keywords for `new` (a missing or unknown one raises `ArgumentError`), readers, and a place in `to_h`. |
 | `started_at`, `finished_at`, `status`, `error`, `steps` | The record. `steps` is an array to add to. |
 | `finished(value, at:)`, `failed(error, at:)` | What `narrate` calls. The status comes from `status_of(value)`, `:ok` unless the subclass says otherwise; a failure is `:error`, with `"IOError: disk full"` in `error`. |
 | `finish(status, at:, error: nil)` | Ends it by hand. |
 | `ok?`, `duration` | `status == :ok`; seconds from start to end, or `nil` while it runs. |
-| `to_h`, `Chronicle.from_h(hash)` | A plain hash for JSON, and back. A subclass merges its fields into `super`, reads them in `fields_from_h`, and rebuilds its steps in `step_from_h`; steps go out with their own `to_h`. |
+| `to_h`, `Chronicle.from_h(hash)` | A plain hash for JSON, and back, with no code of yours: fields and steps go through `Storytelling::Plain`. |
+
+`Plain.dump` saves a `Data` object as its own `to_h` plus
+`type: "Its::ClassName"`, a symbol as `":name"`, and arrays and hashes
+item by item; `Plain.load` builds them back. It builds only `Data`
+classes, never another constant named in a file. A string that looks
+like `":name"` comes back as a symbol, and times inside steps stay
+strings.
 
 ## Listen to a block
 
@@ -251,9 +247,12 @@ narration.value   # => :shipped, what the block returned
 narration.subjects
 ```
 
-`only:` keeps the subjects of one class. A subclass of `Narration` can add
-a closing paragraph with a private `summary`, and its own text for when
-nothing was told with `nothing_told`; `OrdersNarration.narrate { }`
+`only:` keeps the subjects of one class. With more than one story, it
+closes with `In total: 3 stories, 2.1 s.`; `narration.duration` adds up
+the times, and `narration.total(:cost)` adds up any value with `+`,
+skipping `nil`. A subclass of `Narration` can write its own closing
+paragraph with a private `summary`, and its own text for when nothing was
+told with `nothing_told`; `OrdersNarration.narrate { }`
 returns one of its own.
 
 The code inside the block does not know it is heard. `publish(subject)`
@@ -323,7 +322,8 @@ same file are not coordinated: for that, write a recorder for a database.
 | `Storytelling::Narrator` | Private `narrate(subject, clock: -> { Time.now }) { }` and `timed(clock: -> { Time.now }) { }`; `Narrator::Unfinished`. |
 | `Storytelling::Chronicle` | See [A chronicle](#a-chronicle). |
 | `Storytelling` | `listen { }` (returns what was published), `narrate(only: nil) { }` (a `Narration`), `publish(subject)`, `LISTENERS` (the fiber storage key). |
-| `Storytelling::Narration` | `Narration.narrate(only: nil) { }`, `new(subjects, value: nil)`, `subjects`, `value`, `to_s`; private `summary` and `nothing_told` to override. |
+| `Storytelling::Plain` | `dump(value)`, `load(value)`: values to JSON-ready ones and back. |
+| `Storytelling::Narration` | `Narration.narrate(only: nil) { }`, `new(subjects, value: nil)`, `subjects`, `value`, `duration`, `total(name)`, `to_s`; private `summary` and `nothing_told` to override. |
 | `Storytelling::Recorders` | `record(subject, to: recorders)`, `build(log:, logger:, tag:, file:, keep_for:, load:)`, and `Memory`, `Log`, `JsonLines` above. |
 
 ## Design decisions
@@ -342,9 +342,10 @@ same file are not coordinated: for that, write a recorder for a database.
 - **The work does not tell itself.** `narrate` holds the start, the end,
   the error and the publishing, and `timed` the clock arithmetic; the
   block holds only the work.
-- **A base class for the record, hooks for the rest.** `Chronicle` knows
-  what every record of steps has; a subclass adds its fields and says how
-  its steps become hashes, in `to_h`, `fields_from_h` and `step_from_h`.
+- **Declare fields, not code.** `Chronicle` knows what every record of
+  steps has; a subclass names its fields in one line, and `Plain` saves
+  them and the steps by their classes, so no app writes `to_h` or
+  `from_h`.
 - **Publish and listen through fiber storage.** Like
   `ActiveSupport::Notifications`, but scoped to a block and to the current
   fiber, so concurrent requests never hear each other.
