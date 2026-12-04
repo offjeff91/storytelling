@@ -2,13 +2,13 @@
 # that method returned, plus %{took}, %{error} and %{args}. A part in
 # [brackets] is left out when a value in it is nil, zero or empty.
 
-# story_for :<%= story_method %>: the lines above the steps, then its end by
-# the status of what <%= story_method %> returned.
+# story_for :<%= story_method %>: header, the lines above the steps; outcome, how
+# it ended, by the status of what <%= story_method %> returned.
 <%= story_method %>:
   header:
     - "<%= class_name.demodulize %>"
     - "%{outcome}"
-  status:
+  outcome:
     ok: "Done in %{took}."
     error: "Failed: %{error}"
     running: "Still running."
@@ -25,8 +25,7 @@
 <% end -%>
 <% end -%>
 
-# <%= narrator %>.narrate { ... }: after every story, the totals. This
-# section is also what defines <%= narrator %>.narrate.
+# narration on: <%= narrator %>: <%= narrator %>.narrate { ... }, after every story.
 narration:
   summary: "In total: %{count} told, %{took}."
   nothing: "Nothing was told."

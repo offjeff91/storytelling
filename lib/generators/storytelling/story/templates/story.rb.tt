@@ -5,7 +5,8 @@ Rails.application.config.to_prepare do
   Storytelling.tell <%= class_name %> do
     story_for :<%= story_method %> do
       # keep :id                  # values copied into each story, from #id or @id
-      outcome by: :status
+      header                      # <%= story_method %>.header: the lines above the steps
+      outcome by: :status         # <%= story_method %>.outcome: one line per status
 
 <% steps.each do |name, member| -%>
 <% if member -%>
@@ -15,5 +16,7 @@ Rails.application.config.to_prepare do
 <% end -%>
 <% end -%>
     end
+
+    narration on: <%= narrator %> # narration: <%= narrator %>.narrate { }
   end
 end

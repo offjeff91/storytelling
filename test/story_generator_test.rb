@@ -15,10 +15,13 @@ class StoryGeneratorTest < Rails::Generators::TestCase
       assert_match(/story_for :call do/, script)
       assert_match(/tell :status, from: :pay/, script)
       assert_match(/step :ship/, script)
+      assert_match(/^      header /, script)
+      assert_match(/narration on: Shop/, script)
     end
     assert_file "config/initializers/stories/shop/checkout.en.yml" do |texts|
       yaml = YAML.safe_load(texts)
       assert_equal ["Checkout", "%{outcome}"], yaml["call"]["header"]
+      assert_equal "Done in %{took}.", yaml["call"]["outcome"]["ok"]
       assert_equal "Pay (%{took}).", yaml["pay"]["status"]["other"]
       assert_equal "Ship (%{took}).", yaml["ship"]
       assert yaml["narration"]["summary"]

@@ -182,6 +182,17 @@ class TextProblemsTest < Minitest::Test
     def bake = :done
   end
 
+  def test_a_header_or_outcome_section_the_script_does_not_say_is_told
+    script = Storytelling::Script.new(Oven)
+    script.instance_variable_set(:@texts, {"call" => {"header" => ["Oven"], "outcome" => {"ok" => "Baked."}}})
+    script.story_for(:call) {}
+
+    _, warned = capture_io { script.apply }
+
+    assert_match(/call\.header: in the texts file but no header line/, warned)
+    assert_match(/call\.outcome: in the texts file but no outcome line/, warned)
+  end
+
   def test_unknown_steps_calls_and_methods_are_told_at_load
     script = Storytelling::Script.new(Oven)
     script.instance_variable_set(:@texts, {
@@ -226,6 +237,8 @@ class ByMethodTest < Minitest::Test
   Storytelling.tell Van do
     story_for :call do
       keep :driver
+      header
+      outcome by: :status
       tell :kind, from: :carry
     end
     texts "by_method.en.yml"

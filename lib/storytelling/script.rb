@@ -124,7 +124,9 @@ module Storytelling
     # With a block, a header line. With names, the fields the header tells,
     # read from the object when the story starts (see fields):
     #   header :question, history_size: 0
+    # Alone, it says the header's lines are in the texts file (call.header).
     def header(*required, **optional, &line)
+      @header_said = true
       @headers << line if line
       fields(*required, **optional) if required.any? || optional.any?
     end
@@ -136,6 +138,7 @@ module Storytelling
     # outcome:, and its %{name} parts filled with values (see Telling#values),
     # plus what with: returns, if given.
     def outcome(by: nil, with: nil, **sayings)
+      @outcome_said = true
       @by = by
       @outcome_values = with
       @outcomes = sayings
@@ -250,7 +253,7 @@ module Storytelling
       at = ->(name, by) { (@by_method ? [name, by, by && "<#{by}>"] : ["steps", name, by && "<#{by}>"]).compact.join(".") }
       steps = @steps.keys.map { |name| @step_by[name] ? "#{name}, told by its value's #{@step_by[name]}: #{at.call(name, @step_by[name])}" : "#{name}: #{at.call(name, nil)}" }
       by = @by.is_a?(Symbol) ? @by : "status"
-      ends = @by_method ? "#{@story[:name]}.#{by}.<#{by}>" : "outcome.<#{by}>"
+      ends = @by_method ? "#{@story[:name]}.outcome.<#{by}>" : "outcome.<#{by}>"
       [
         "#{@target}##{@story[:name]} is told as a story, read with #{@target}#story.",
         "Kept with it: #{fields.empty? ? "nothing more" : fields.join(", ")}.",
@@ -276,7 +279,10 @@ module Storytelling
       end
       known = [@story[:name].to_s, "narration", *steps.keys]
       @unknown_sections = texts.keys - known
-      {"header" => story["header"], "outcome" => story[by], "steps" => steps.compact, "narration" => texts["narration"]}.compact
+      @unsaid = []
+      @unsaid << "#{@story[:name]}.header: in the texts file but no header line in the script" if story["header"] && !@header_said
+      @unsaid << "#{@story[:name]}.outcome: in the texts file but no outcome line in the script" if story["outcome"] && !@outcome_said
+      {"header" => story["header"], "outcome" => story["outcome"] || story[by], "steps" => steps.compact, "narration" => texts["narration"]}.compact
     end
 
     # What the texts file names that this script does not have: a step under
@@ -288,6 +294,7 @@ module Storytelling
       problems = (text(:steps) || {}).keys.reject { |name| steps.include?(name) }
         .map { |name| "steps.#{name} in the texts file: #{@target} has no step #{name}" }
       problems += Array(@unknown_sections).map { |name| "#{name}: in the texts file: #{@target} tells no #{name}" }
+      problems += Array(@unsaid)
       lines = Array(text(:header)) + [text(:narration, "summary")].compact
       lines.flat_map { |line| line.scan(/%\{([\w.]+)\}/).flatten }.uniq.each do |path|
         kind, name = path.split(".")

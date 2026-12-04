@@ -2,7 +2,7 @@ call:
   header:
     - "Driver: %{driver}"
     - "%{outcome}"
-  status:
+  outcome:
     late: "Late."
 carry:
   kind:
