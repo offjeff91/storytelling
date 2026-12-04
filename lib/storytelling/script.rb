@@ -41,6 +41,7 @@ module Storytelling
       @headers = []
       @outcomes = {}
       @totals = {}
+      @prices = {}
       @helpers = Module.new
     end
 
@@ -125,6 +126,14 @@ module Storytelling
       end
     end
 
+    # A cost on the chronicle (as:, cost by default): each member of what the
+    # chronicle answers to path (usage) times its price in the setting
+    # (settings[:pricing][:input_tokens]), over per, rounded to round places.
+    # nil without that setting or without the amounts.
+    def price(path, per: 1, as: :cost, setting: :pricing, round: 4)
+      @prices[as] = {path: path.to_s.split("."), per:, setting:, round:}
+    end
+
     # The chronicle class, made here and named path ("Shop::Delivery"); the
     # block is its body: fields, and methods such as totals.
     def record(path, &body)
@@ -159,6 +168,13 @@ module Storytelling
       @chronicle = chronicle
       @totals.each_key do |name|
         chronicle.define_method(name) { total(name) } unless chronicle.method_defined?(name)
+      end
+      @prices.each do |name, spec|
+        chronicle.define_method(name) do
+          prices = settings[spec[:setting]] or return
+          amounts = spec[:path].reduce(self) { |value, part| value&.public_send(part) } or return
+          (amounts.to_h.sum { |kind, n| n * prices.fetch(kind) } / spec[:per].to_f).round(spec[:round])
+        end
       end
       script = self
       @target.narrates(@story[:name], as: chronicle, record_to: @record_to || -> { script.recorders },
