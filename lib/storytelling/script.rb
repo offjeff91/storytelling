@@ -48,7 +48,12 @@ module Storytelling
     # The method that is the whole story. as: is the chronicle class; by
     # default, a new one named Told inside the target. with: gives its
     # fields, read inside the object.
-    def story(name, as: nil, reader: :chronicle, with: nil, clock: nil)
+    # Without reader:, the chronicle is read by the record's name in snake
+    # case (record "Shop::Delivery" gives delivery), or chronicle. Without
+    # clock:, a clock method of the class is the clock, if it has one.
+    # Without with:, the fields whose default is a lambda are read by it,
+    # inside the object: fields question: -> { @messages.last[:text] }.
+    def story(name, as: nil, reader: nil, with: nil, clock: nil)
       @story = {name:, as:, reader:, with:, clock:}
     end
 
@@ -178,7 +183,8 @@ module Storytelling
       end
       script = self
       @target.narrates(@story[:name], as: chronicle, record_to: @record_to || -> { script.recorders },
-        **@story.slice(:reader, :with, :clock))
+        reader: @story[:reader] || default_reader, clock: @story[:clock] || default_clock,
+        with: @story[:with] || field_readers(chronicle))
       @steps.each_key { |name| @target.step(name) }
       Script.registry[chronicle] = self
       make_narration(chronicle) if @narration
@@ -220,6 +226,18 @@ module Storytelling
 
     # "tiny_agent" for TinyAgent::Trace: the first name, in snake case.
     def default_tag = @chronicle.name.to_s.split("::").first.gsub(/(?<=[a-z0-9])(?=[A-Z])/, "_").downcase
+
+    def default_reader
+      return :chronicle unless @record
+      @record[:path].split("::").last.gsub(/(?<=[a-z0-9])(?=[A-Z])/, "_").downcase.to_sym
+    end
+
+    def default_clock = (:clock if @target.method_defined?(:clock) || @target.private_method_defined?(:clock))
+
+    def field_readers(chronicle)
+      readers = chronicle.declared_fields.select { |_name, default| default.is_a?(Proc) }
+      -> { readers.transform_values { |reader| instance_exec(&reader) } } if readers.any?
+    end
 
     def made_record
       return @target.const_set(:Told, Class.new(Chronicle)) unless @record

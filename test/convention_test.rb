@@ -35,7 +35,7 @@ class ConventionTest < Minitest::Test
   def test_step_lines_come_from_the_file_by_a_member_with_dotted_values
     job = Job.new
     job.call
-    lines = job.chronicle.story.lines(chomp: true)
+    lines = job.packing.story.lines(chomp: true)
 
     assert_match(/\A1\. Packed B0, B1 \(\d+ ms\), given 2\.\z/, lines[3])
     assert_equal "2. Nothing to pack.", lines[4]
@@ -45,13 +45,13 @@ class ConventionTest < Minitest::Test
     job = Job.new
     job.call
 
-    assert_match(/\ASlow \(\d+ ms\): x{200}\.\.\. /, job.chronicle.story)
+    assert_match(/\ASlow \(\d+ ms\): x{200}\.\.\. /, job.packing.story)
   end
 
   def test_header_lines_come_from_the_file_with_counts_and_optional_parts
     job = Job.new
     job.call
-    header = job.chronicle.story.lines(chomp: true).first(2)
+    header = job.packing.story.lines(chomp: true).first(2)
 
     assert_match(/\ASlow \(\d+ ms\): x+\.\.\. after 2 packs, 1,234 grams\z/, header[0])
     assert_equal "Nothing lost.", header[1]

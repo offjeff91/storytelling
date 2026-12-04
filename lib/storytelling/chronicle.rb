@@ -128,7 +128,7 @@ module Storytelling
       self.class.declared_fields.each do |name, default|
         value = values.fetch(name) do
           raise ArgumentError, "missing field: #{name}" if default.equal?(REQUIRED)
-          default
+          default unless default.is_a?(Proc)
         end
         instance_variable_set(:"@#{name}", value)
       end

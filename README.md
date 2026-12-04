@@ -90,7 +90,7 @@ Told: Delivered.
 
 | In the script | What it says |
 |---|---|
-| `story name, as:, with:, reader:, clock:` | The method that is the whole story. Without `as:`, its chronicle is a new class, `Checkout::Told`. |
+| `story name, as:, with:, reader:, clock:` | The method that is the whole story. Without `as:`, its chronicle is a new class, `Checkout::Told`, or the `record`. Each option has a default: `reader:` is the record's name in snake case (`record "Shop::Delivery"` gives `delivery`), else `chronicle`; `clock:` is the class's own `clock` method, if it has one; without `with:`, a field whose default is a lambda is read by it inside the object (`fields question: -> { @messages.last[:text] }`). |
 | `step(name) { \|value, took, *args\| }` | What a call reads like: its value, its duration as text (`"800 ms"`), its arguments. A step without a block reads like the default story. |
 | `total "step.path"` | Adds up what each call of the step answers to the path, and names the total by its last part: `total "pay.amount"` gives `chronicle.amount`. `Data` values add member by member. The long form is `total :name, from: :step, by: ->(value) { ... }`. |
 | `price "path", per: 1, as: :cost, setting: :pricing, round: 4` | A cost method: each member of what the chronicle answers to the path, times its price in the setting, over `per`. `price "usage", per: 1_000_000` with `Storytelling.configure(Trace, pricing: {input_tokens: 3.0, output_tokens: 15.0})` gives `trace.cost`; nil without the setting. |
@@ -180,7 +180,7 @@ times, with "Post", "Air" and "Sea", 300 ms in all."). What code cannot show, th
 |---|---|
 | `narrates name, as:` | The chronicle class (a [`Chronicle`](#a-chronicle) subclass). |
 | `with: -> { {} }` | Its fields, read inside the object. |
-| `reader: :chronicle` | The reader that holds the last chronicle. |
+| `reader: :chronicle` | The reader that holds the last chronicle; in a script with a `record`, its name in snake case. |
 | `clock: :clock` | A method returning a clock, for tests. |
 | `step name, as:` | A step class with `from_call(args:, value:, duration:)`; without it, a `Storytelling::Call`. |
 
