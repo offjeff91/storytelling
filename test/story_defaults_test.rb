@@ -72,15 +72,20 @@ end
 # A script with no record: fields, story, settings by the class.
 class UnnamedTest < Minitest::Test
   class Kettle
-    def initialize(cups) = @cups = cups
+    def initialize(cups)
+      @cups = cups
+      @color = "red"
+    end
 
     def call = boil
+
+    def kind = :steel
 
     def boil = :boiled
   end
 
   Storytelling.tell Kettle do
-    fields cups: -> { @cups }
+    fields :kind, :color, cups: -> { @cups }
     tell_story_of :call do
       step :boil
     end
@@ -96,6 +101,13 @@ class UnnamedTest < Minitest::Test
     assert_match(/\ATold: ok in .*\n\n1\. /, kettle.story)
     assert_equal 3, kettle.story.told.cups
     refute_respond_to kettle, :told
+  end
+
+  def test_a_field_by_name_reads_the_method_or_the_instance_variable
+    kettle = Kettle.new(3)
+    kettle.call
+
+    assert_equal [:steel, "red"], [kettle.story.told.kind, kettle.story.told.color]
   end
 
   def test_settings_are_configured_by_the_class_told

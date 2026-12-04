@@ -269,9 +269,19 @@ module Storytelling
 
     def default_clock = (:clock if @target.method_defined?(:clock) || @target.private_method_defined?(:clock))
 
+    # Each field is read inside the object when the story starts: by its
+    # lambda, else by the object's method of that name, else by its
+    # instance variable of that name; a field with none keeps its default.
     def field_readers(chronicle)
-      readers = chronicle.declared_fields.select { |_name, default| default.is_a?(Proc) }
-      -> { readers.transform_values { |reader| instance_exec(&reader) } } if readers.any?
+      fields = chronicle.declared_fields
+      lambda do
+        fields.each_with_object({}) do |(name, default), values|
+          if default.is_a?(Proc) then values[name] = instance_exec(&default)
+          elsif respond_to?(name, true) then values[name] = send(name)
+          elsif instance_variable_defined?(:"@#{name}") then values[name] = instance_variable_get(:"@#{name}")
+          end
+        end
+      end
     end
 
     def made_record
