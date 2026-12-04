@@ -17,7 +17,7 @@ class StoryGeneratorTest < Rails::Generators::TestCase
       assert_match(/step :ship/, script)
       assert_match(/^      header /, script)
       assert_match(/ending by: :status/, script)
-      assert_match(/narration on: Shop/, script)
+      refute_match(/narration on/, script)
     end
     assert_file "config/initializers/stories/shop/checkout.en.yml" do |texts|
       yaml = YAML.safe_load(texts)

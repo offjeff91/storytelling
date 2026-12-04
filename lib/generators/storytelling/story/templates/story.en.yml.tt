@@ -25,6 +25,7 @@
 <% end -%>
 <% end -%>
 
+# <%= narrator %>.narrate { ... }: this section is what defines it.
 narration:
   last line: "In total: %{count} told, %{took}."
   when none: "Nothing was told."
