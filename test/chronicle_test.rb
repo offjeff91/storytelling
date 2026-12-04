@@ -96,6 +96,7 @@ class ChronicleTest < Minitest::Test
 
     assert_equal <<~STORY.chomp, chronicle.story
       Chronicle: ok in 1.2 s, 2 steps.
+      Most of the time (75%) went to pay.
 
       1. pay(42) took 900 ms: :paid
       2. Packed
@@ -115,5 +116,19 @@ class ChronicleTest < Minitest::Test
     call = Storytelling::Call.new(name: :pay, args: [Packed.new(boxes: 1)], value: :paid, duration: 0.1)
 
     assert_equal({type: "call", name: "pay", args: ["#<data ChronicleTest::Packed boxes=1>"], value: ":paid", duration: 0.1}, call.to_h)
+  end
+
+  def test_calls_of_one_method_in_a_row_share_a_line
+    chronicle = Storytelling::Chronicle.new(started_at: START)
+    %w[Post Air Sea].each { |carrier| chronicle.steps << Storytelling::Call.new(name: :ship, args: [carrier], value: :ok, duration: 0.1) }
+    chronicle.steps << Storytelling::Call.new(name: :pay, args: [1], value: :paid, duration: 0.1)
+    chronicle.finished(:done, at: START + 1)
+
+    assert_equal <<~STORY.chomp, chronicle.story
+      Chronicle: ok in 1.0 s, 4 steps.
+
+      1. ship called 3 times, with "Post", "Air" and "Sea", 300 ms in all.
+      2. pay(1) took 100 ms: :paid
+    STORY
   end
 end

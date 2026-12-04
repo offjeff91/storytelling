@@ -43,15 +43,21 @@ module Storytelling
     end
 
     def to_s
-      lines = self.class.headers.map { |header| instance_exec(&header) }
+      lines = self.class.headers.filter_map { |header| instance_exec(&header) }
       lines << ""
-      lines.concat(subject.steps.each_with_index.map { |step, index| "#{index + 1}. #{step_line(step)}" })
+      lines.concat(step_texts.each_with_index.map { |text, index| "#{index + 1}. #{text}" })
       lines.join("\n")
     end
 
     private
 
     attr_reader :subject
+
+    # One text per numbered line. A subclass can override it to tell
+    # several steps in one line.
+    def step_texts
+      subject.steps.map { |step| step_line(step) }
+    end
 
     # The line declared for the step's class, or for its nearest ancestor,
     # so step(Object) tells any step no other line does.
