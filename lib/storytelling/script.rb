@@ -1,3 +1,4 @@
+require "json"
 require "yaml"
 
 module Storytelling
@@ -236,8 +237,8 @@ module Storytelling
       end
 
       # Puts values into the %{name} parts of text. A dotted name reads
-      # further in, through arrays; an array is shown joined by commas, and
-      # a string cut to MAX_TEXT characters.
+      # further in, through arrays; an array is shown joined by commas, a
+      # hash as JSON, and a string cut to MAX_TEXT characters.
       def fill(text, values)
         text.gsub(/%\{([\w.]+)\}/) do
           first, *rest = Regexp.last_match(1).split(".")
@@ -273,6 +274,7 @@ module Storytelling
       def shown(item)
         case item
         when Array then item.map { |each| shown(each) }.join(", ")
+        when Hash then JSON.generate(item)
         when String then cut(item)
         else item.to_s
         end
