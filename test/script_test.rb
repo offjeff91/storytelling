@@ -53,6 +53,7 @@ class ScriptTest < Minitest::Test
 
     assert_match(/\ATold: Delivered\.\n\n1\. Paid 20 \(\d+ ms\)\.\n2\. Shipped with Post as POST\.\z/, post.delivery.story)
     assert_equal 20, post.delivery.total(:paid)
+    assert_equal 20, post.delivery.paid
   end
 
   def test_the_outcome_is_chosen_by_the_value
@@ -170,7 +171,7 @@ class ScriptTest < Minitest::Test
     post.call
 
     assert_equal [post.delivery], memory.records
-    assert_equal 2.5, Post::Told.settings[:fee]
+    assert_equal 2.5, post.delivery.settings[:fee]
   ensure
     Storytelling.configure(Post::Told)
   end

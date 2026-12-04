@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    storytelling (0.14.0)
+    storytelling (0.15.0)
 
 GEM
   remote: https://rubygems.org/

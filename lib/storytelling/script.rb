@@ -111,7 +111,8 @@ module Storytelling
     attr_reader :outcome_values
 
     # A sum over the calls of one step: by: reads each value, start: is
-    # where the sum begins (0 by default; anything with +).
+    # where the sum begins (0 by default; anything with +). The chronicle
+    # gets a reader of that name, unless it has one: trace.tokens.
     def total(name, from:, by:, start: 0)
       @totals[name] = {from:, by:, start:}
     end
@@ -148,6 +149,9 @@ module Storytelling
       chronicle = @story[:as] || made_record
       @target.extend(Narrated) unless @target.is_a?(Narrated)
       @chronicle = chronicle
+      @totals.each_key do |name|
+        chronicle.define_method(name) { total(name) } unless chronicle.method_defined?(name)
+      end
       script = self
       @target.narrates(@story[:name], as: chronicle, record_to: @record_to || -> { script.recorders },
         **@story.slice(:reader, :with, :clock))

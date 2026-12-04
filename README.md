@@ -97,7 +97,7 @@ Told: Delivered.
 | `step :pack, by: :kind` | With no block, the line comes from the texts file: `steps.pack.<kind>`, or `steps.pack.other`; without `by:`, `steps.pack` itself. Its `%{...}` parts are the value's members, `%{took}` and `%{args}`. A dotted part reads further in, through arrays: `%{boxes.label}` is every box's label, joined by commas; a hash reads as JSON. |
 | `header:` in the texts file | A list of header lines, used when the script declares no `header` block. They can use what outcome texts can, plus `%{outcome}`, `%{calls.pack}` (how many calls of a step) and `%{chronicle.grams}` (any method of the chronicle). Integers read with commas. A part in `[brackets]` is left out when a value in it is nil, zero or empty: `"Took %{took}[, cost $%{chronicle.cost}]."` |
 | `narration:` in the texts file | `summary:` closes `owner.narrate { }` (`%{count}`, `%{took}`, `%{total.<name>}`, the sum of a value over the stories); `nothing:` is the text when none was told. |
-| `total name, from:, by:, start: 0` | A sum over the calls of one step, with `+`: `chronicle.total(name)`. |
+| `total name, from:, by:, start: 0` | A sum over the calls of one step, with `+`: `chronicle.total(name)`, and a reader, `chronicle.paid`, unless the chronicle has one. |
 | `header { }` | A header line; without any, `Told: <outcome>`. |
 | `record "Shop::Delivery" do ... end` | Makes the chronicle class and names it; the block is its body: `fields`, and methods such as `def paid = total(:paid)`. |
 | `narration on: Shop do ... end` | Defines `Shop.narrate { }`, a `Narration` of this script's chronicles; the block is its body, such as a private `summary`. |
@@ -108,7 +108,7 @@ Where the chronicles go is set apart from the script, at boot:
 
 ```ruby
 Storytelling.configure Shop::Delivery, log: true, file: "log/deliveries.jsonl", keep_for: 7, fee: 2.5
-Shop::Delivery.settings[:fee]  # => 2.5, any other key is a setting the script can read
+Shop::Delivery.settings[:fee]  # => 2.5, any other key is a setting the script can read; delivery.settings too
 ```
 
 `log:`, `logger:`, `tag:` (by default the first name in snake case,

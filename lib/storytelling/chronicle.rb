@@ -84,6 +84,9 @@ module Storytelling
       script.total_of(self, name)
     end
 
+    # The settings given to Storytelling.configure for its class.
+    def settings = self.class.settings
+
     # The Script told for this class or a parent, or nil.
     def script = Script.for(self.class)
 
