@@ -51,7 +51,7 @@ module Storytelling
     # The sum of one value over the subjects, with +, skipping nils: usage
     # objects add up as well as numbers. nil when no subject has one.
     def total(name)
-      subjects.filter_map { |subject| subject.public_send(name) }.reduce(:+)
+      subjects.filter_map { |subject| subject.public_send(name) }.reduce { |sum, value| Storytelling.add(sum, value) }
     end
 
     private

@@ -32,6 +32,12 @@ require_relative "storytelling/recorders/json_lines"
 module Storytelling
   LISTENERS = :storytelling_listeners
 
+  # a + b, or for Data, a new one with each member added.
+  def self.add(a, b)
+    return a + b unless a.is_a?(Data)
+    a.class.new(**a.to_h.to_h { |key, value| [key, add(value, b.public_send(key))] })
+  end
+
   # Runs the block and returns what was published while it ran, in order.
   def self.listen
     heard = []

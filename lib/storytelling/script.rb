@@ -113,8 +113,16 @@ module Storytelling
     # A sum over the calls of one step: by: reads each value, start: is
     # where the sum begins (0 by default; anything with +). The chronicle
     # gets a reader of that name, unless it has one: trace.tokens.
-    def total(name, from:, by:, start: 0)
-      @totals[name] = {from:, by:, start:}
+    # total "send_message.usage" sums what each send_message call's value
+    # answers to usage; Data values add member by member. The total is named
+    # by the last part (usage). The long form: total :name, from:, by:.
+    def total(name, from: nil, by: nil, start: 0)
+      if from
+        @totals[name] = {from:, by:, start:}
+      else
+        step, *path = name.to_s.split(".")
+        @totals[path.last.to_sym] = {from: step.to_sym, path:}
+      end
     end
 
     # The chronicle class, made here and named path ("Shop::Delivery"); the
@@ -185,8 +193,11 @@ module Storytelling
 
     def total_of(chronicle, name)
       spec = @totals.fetch(name) { raise ArgumentError, "#{chronicle.class} has no total named #{name}" }
-      chronicle.steps.select { |step| step.is_a?(Call) && step.name == spec[:from] }
-        .map { |call| spec[:by].call(call.value) }.reduce(spec[:start], :+)
+      calls = chronicle.steps.select { |step| step.is_a?(Call) && step.name == spec[:from] }
+      return calls.map { |call| spec[:by].call(call.value) }.reduce(spec[:start], :+) if spec[:by]
+
+      calls.filter_map { |call| spec[:path].reduce(call.value) { |value, part| value&.public_send(part) } }
+        .reduce { |sum, value| Storytelling.add(sum, value) }
     end
 
     private

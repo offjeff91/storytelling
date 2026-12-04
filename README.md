@@ -73,12 +73,12 @@ Storytelling.tell Checkout do
     timeout: ->(result) { "The post took #{plural(result.days, "day")}." },
     error: ->(message) { "Failed: #{message}" }
 
-  total :paid, from: :pay, by: ->(receipt) { receipt.amount }
+  total "pay.amount"
 end
 
 checkout.call
 puts checkout.chronicle.story
-checkout.chronicle.total(:paid)  # => 1250
+checkout.chronicle.amount  # => 1250, the sum of every pay's amount
 ```
 
 ```
@@ -92,6 +92,7 @@ Told: Delivered.
 |---|---|
 | `story name, as:, with:, reader:, clock:` | The method that is the whole story. Without `as:`, its chronicle is a new class, `Checkout::Told`. |
 | `step(name) { \|value, took, *args\| }` | What a call reads like: its value, its duration as text (`"800 ms"`), its arguments. A step without a block reads like the default story. |
+| `total "step.path"` | Adds up what each call of the step answers to the path, and names the total by its last part: `total "pay.amount"` gives `chronicle.amount`. `Data` values add member by member. The long form is `total :name, from: :step, by: ->(value) { ... }`. |
 | `outcome by:, **sayings` | The end of the story, by status: `by:` reads the status from the value (a method name or a lambda); each saying is a text, or a lambda given the value (the error message for `:error`). `:running` is the text while it runs. |
 | `outcome by: :status` | With texts in a file named like the script, `checkout_story.en.yml` next to `checkout_story.rb`, a status with no saying reads `outcome.<status>` there. Its `%{...}` parts are filled with no code: the members of the story's value (`%{status}`, `%{text}`...), the chronicle's fields, `%{error}` and `%{took}`; strings cut to 200 characters. `with: -> { {} }` adds values; `texts "other.yml"` names another file. |
 | `step :pack, by: :kind` | With no block, the line comes from the texts file: `steps.pack.<kind>`, or `steps.pack.other`; without `by:`, `steps.pack` itself. Its `%{...}` parts are the value's members, `%{took}` and `%{args}`. A dotted part reads further in, through arrays: `%{boxes.label}` is every box's label, joined by commas; a hash reads as JSON. |

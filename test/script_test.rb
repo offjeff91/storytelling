@@ -37,6 +37,7 @@ class ScriptTest < Minitest::Test
       error: ->(message) { "Failed: #{message}" }
 
     total :paid, from: :pay, by: ->(receipt) { receipt.amount }
+    total "pay.amount"
   end
 
   def test_the_class_keeps_its_methods_and_their_visibility
@@ -54,6 +55,11 @@ class ScriptTest < Minitest::Test
     assert_match(/\ATold: Delivered\.\n\n1\. Paid 20 \(\d+ ms\)\.\n2\. Shipped with Post as POST\.\z/, post.delivery.story)
     assert_equal 20, post.delivery.total(:paid)
     assert_equal 20, post.delivery.paid
+    assert_equal 20, post.delivery.amount
+  end
+
+  def test_data_values_add_member_by_member
+    assert_equal Receipt.new(amount: 5), Storytelling.add(Receipt.new(amount: 2), Receipt.new(amount: 3))
   end
 
   def test_the_outcome_is_chosen_by_the_value
