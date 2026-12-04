@@ -1,4 +1,7 @@
 # The texts for convention_test.rb.
+header:
+  - "%{outcome} after %{calls.pack} packs[, %{chronicle.grams} grams]"
+  - "Nothing lost[: %{chronicle.lost}]."
 outcome:
   slow: "Slow (%{took}): %{note}"
 steps:

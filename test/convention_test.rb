@@ -18,6 +18,11 @@ class ConventionTest < Minitest::Test
   end
 
   Storytelling.tell(Job) do
+    record "ConventionTest::Packing" do
+      def grams = 1234
+
+      def lost = nil
+    end
     story :call
     step :pack, by: :kind
     outcome by: :status
@@ -28,14 +33,23 @@ class ConventionTest < Minitest::Test
     job.call
     lines = job.chronicle.story.lines(chomp: true)
 
-    assert_match(/\A1\. Packed B0, B1 \(\d+ ms\), given 2\.\z/, lines[2])
-    assert_equal "2. Nothing to pack.", lines[3]
+    assert_match(/\A1\. Packed B0, B1 \(\d+ ms\), given 2\.\z/, lines[3])
+    assert_equal "2. Nothing to pack.", lines[4]
   end
 
   def test_the_texts_file_named_like_the_script_is_read_and_filled
     job = Job.new
     job.call
 
-    assert_match(/\ATold: Slow \(\d+ ms\): x{200}\.\.\.\n/, job.chronicle.story)
+    assert_match(/\ASlow \(\d+ ms\): x{200}\.\.\. /, job.chronicle.story)
+  end
+
+  def test_header_lines_come_from_the_file_with_counts_and_optional_parts
+    job = Job.new
+    job.call
+    header = job.chronicle.story.lines(chomp: true).first(2)
+
+    assert_match(/\ASlow \(\d+ ms\): x+\.\.\. after 2 packs, 1,234 grams\z/, header[0])
+    assert_equal "Nothing lost.", header[1]
   end
 end

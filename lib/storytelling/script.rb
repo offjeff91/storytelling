@@ -200,6 +200,11 @@ module Storytelling
     class Telling
       include Format
 
+      # A text already told, such as the outcome: shown whole, not cut.
+      Whole = Data.define(:text) do
+        def to_s = text
+      end
+
       attr_reader :chronicle, :step
 
       def initialize(script, chronicle)
@@ -209,7 +214,12 @@ module Storytelling
       end
 
       def to_s
-        heads = @script.headers.empty? ? ["#{kind}: #{outcome}"] : @script.headers.filter_map { |line| instance_exec(&line) }
+        lines = @script.text(:header)
+        heads =
+          if @script.headers.any? then @script.headers.filter_map { |line| instance_exec(&line) }
+          elsif lines then Array(lines).map { |line| fill(line, header_values) }
+          else ["#{kind}: #{outcome}"]
+          end
         lines = chronicle.steps.each_with_index.map { |step, index| "#{index + 1}. #{line_for(step)}" }
         [*heads, "", *lines].join("\n")
       end
@@ -236,15 +246,22 @@ module Storytelling
         {**members(chronicle.value), **fields, error: chronicle.error, took: chronicle.duration && seconds(chronicle.duration)}
       end
 
+      # What a header text from the file can use: what an outcome text can,
+      # plus %{outcome} itself, %{calls.<step>} (how many calls of a step)
+      # and %{chronicle.<method>}, such as %{chronicle.cost}.
+      def header_values
+        counts = @script.steps.keys.to_h { |name| [name, calls(name).size] }
+        values.merge(outcome: Whole.new(outcome), calls: counts, chronicle:)
+      end
+
       # Puts values into the %{name} parts of text. A dotted name reads
       # further in, through arrays; an array is shown joined by commas, a
-      # hash as JSON, and a string cut to MAX_TEXT characters.
+      # hash as JSON, an integer with commas, and a string cut to MAX_TEXT
+      # characters. A part in [brackets] is left out when any value in it
+      # is nil, zero or empty: "Took 2 s[, cost $%{cost}]."
       def fill(text, values)
-        text.gsub(/%\{([\w.]+)\}/) do
-          first, *rest = Regexp.last_match(1).split(".")
-          found = values.fetch(first.to_sym) { raise KeyError, "no value for %{#{first}} in #{text.inspect}" }
-          shown(rest.reduce(found) { |item, name| dig(item, name) })
-        end
+        text.gsub(/\[([^\[\]]*)\]/) { |part| blank_in?(part, values) ? "" : part[1..-2] }
+          .gsub(/%\{([\w.]+)\}/) { shown(look_up(Regexp.last_match(1), values, text)) }
       end
 
       private
@@ -261,6 +278,19 @@ module Storytelling
         fill(text, {**members(step.value), took: seconds(step.duration), args: step.args})
       end
 
+      def look_up(path, values, text)
+        first, *rest = path.split(".")
+        found = values.fetch(first.to_sym) { raise KeyError, "no value for %{#{first}} in #{text.inspect}" }
+        rest.reduce(found) { |item, name| item.nil? ? nil : dig(item, name) }
+      end
+
+      def blank_in?(part, values)
+        part.scan(/%\{([\w.]+)\}/).flatten.any? do |path|
+          found = look_up(path, values, part)
+          found.nil? || found == 0 || (found.respond_to?(:empty?) && found.empty?)
+        end
+      end
+
       def members(value) = (value.is_a?(Data) || value.is_a?(Struct)) ? value.to_h : {}
 
       def dig(item, name)
@@ -275,6 +305,7 @@ module Storytelling
         case item
         when Array then item.map { |each| shown(each) }.join(", ")
         when Hash then JSON.generate(item)
+        when Integer then number(item)
         when String then cut(item)
         else item.to_s
         end
