@@ -6,18 +6,7 @@ class ChronicleTest < Minitest::Test
 
   # A subclass with its own field and steps, as an app would write one.
   class Delivery < Storytelling::Chronicle
-    attr_reader :address
-
-    def initialize(address:, **chronicle)
-      super(**chronicle)
-      @address = address
-    end
-
-    def to_h = {address:, **super}
-
-    def self.fields_from_h(hash) = {address: hash[:address]}
-
-    def self.step_from_h(step) = Packed.new(**step)
+    fields :address, boxes: 1
 
     private
 
@@ -115,7 +104,14 @@ class ChronicleTest < Minitest::Test
   def test_a_call_keeps_arguments_and_value_as_strings_in_its_hash
     call = Storytelling::Call.new(name: :pay, args: [Packed.new(boxes: 1)], value: :paid, duration: 0.1)
 
-    assert_equal({type: "call", name: "pay", args: ["#<data ChronicleTest::Packed boxes=1>"], value: ":paid", duration: 0.1}, call.to_h)
+    assert_equal({name: :pay, args: ["#<data ChronicleTest::Packed boxes=1>"], value: ":paid", duration: 0.1}, call.to_h)
+  end
+
+  def test_fields_have_defaults_readers_and_checks
+    assert_equal ["Main St", 1], [delivery.address, delivery.boxes]
+    assert_equal 3, Delivery.new(address: "x", boxes: 3, started_at: START).boxes
+    assert_raises(ArgumentError) { Delivery.new(started_at: START) }
+    assert_raises(ArgumentError) { Delivery.new(address: "x", colour: "red", started_at: START) }
   end
 
   def test_calls_of_one_method_in_a_row_share_a_line
