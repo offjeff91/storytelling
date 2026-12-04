@@ -1,0 +1,32 @@
+# The words of <%= class_name %>'s stories. Each %{...} is filled from what
+# that method returned, plus %{took}, %{error} and %{args}. A part in
+# [brackets] is left out when a value in it is nil, zero or empty.
+
+# story_for :<%= story_method %>: the lines above the steps, then its end by
+# the status of what <%= story_method %> returned.
+<%= story_method %>:
+  header:
+    - "<%= class_name.demodulize %>"
+    - "%{outcome}"
+  status:
+    ok: "Done in %{took}."
+    error: "Failed: %{error}"
+    running: "Still running."
+<% steps.each do |name, member| -%>
+
+<% if member -%>
+# tell :<%= member %>, from: :<%= name %>: one line per call, by its value's <%= member %>.
+<%= name %>:
+  <%= member %>:
+    other: "<%= name.humanize %> (%{took})."
+<% else -%>
+# step :<%= name %>: one line per call.
+<%= name %>: "<%= name.humanize %> (%{took})."
+<% end -%>
+<% end -%>
+
+# <%= narrator %>.narrate { ... }: after every story, the totals. This
+# section is also what defines <%= narrator %>.narrate.
+narration:
+  summary: "In total: %{count} told, %{took}."
+  nothing: "Nothing was told."

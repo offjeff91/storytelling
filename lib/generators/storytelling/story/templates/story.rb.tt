@@ -1,0 +1,19 @@
+# How <%= class_name %>#<%= story_method %> is told. The words are in
+# <%= file_name %>.en.yml, next to this file, laid out the same way.
+# Storytelling.explain(<%= class_name %>) prints what this reads.
+Rails.application.config.to_prepare do
+  Storytelling.tell <%= class_name %> do
+    story_for :<%= story_method %> do
+      # header :id                # values kept with each story, from #id or @id
+      outcome by: :status
+
+<% steps.each do |name, member| -%>
+<% if member -%>
+      tell :<%= member %>, from: :<%= name %>
+<% else -%>
+      step :<%= name %>
+<% end -%>
+<% end -%>
+    end
+  end
+end

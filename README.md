@@ -132,6 +132,20 @@ a chronicle read back from a file tells the same story.
 method raises `ArgumentError` there, not later in silence. It wraps them
 with `Narrated`, from outside, and each keeps its visibility.
 
+## Starting a story in Rails
+
+```sh
+bin/rails generate storytelling:story Shop::Checkout call pay:status ship
+```
+
+writes `config/initializers/stories/shop/checkout.rb` and
+`checkout.en.yml` next to it: the script tells `Shop::Checkout#call`, `pay`
+told by its value's `status`, `ship` by one line; the texts file has a
+section for each, laid out like the script, ready to edit.
+`Storytelling.explain(Shop::Checkout)` prints what the script reads and
+where its words are; names in the texts file that the script lacks are
+warned about at load.
+
 ## Declare it
 
 The same, written inside the class:
