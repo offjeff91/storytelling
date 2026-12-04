@@ -56,10 +56,19 @@ module Storytelling
     # inside the object: fields question: -> { @messages.last[:text] }.
     # say: tells the story's end by a member of its value, with the line at
     # outcome.<that member> in the texts file: story :call, say: :status.
-    def story(name, as: nil, reader: nil, with: nil, clock: nil, say: nil)
+    #
+    # The block groups the steps usually called while the story runs:
+    #   tell_story_of :call, say: :status do
+    #     say :stop, from: :send_message
+    #   end
+    # It is only grouping: a step is written in whatever story is running
+    # when it is called, declared inside a block or not.
+    def tell_story_of(name, as: nil, reader: nil, with: nil, clock: nil, say: nil, &steps)
       @by = say if say
       @story = {name:, as:, reader:, with:, clock:}
+      instance_eval(&steps) if steps
     end
+    alias_method :story, :tell_story_of
 
     # How a call of a step method reads: the block gets its value, its
     # duration as text, and its arguments.

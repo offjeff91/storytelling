@@ -55,8 +55,9 @@ class SayTest < Minitest::Test
   end
 
   Storytelling.tell Chat do
-    story :call, say: :status
-    say :mood, from: :greet
+    tell_story_of :call, say: :status do
+      say :mood, from: :greet
+    end
     texts "say_test.en.yml"
   end
 
