@@ -63,7 +63,15 @@ class NarratorTest < Minitest::Test
     assert_empty checkout.record.heard
   end
 
-  def test_narrate_is_private
+  def test_timed_returns_the_value_and_the_seconds_it_took
+    times = [Checkout::NOW, Checkout::NOW + 0.25]
+    value, duration = Checkout.new.send(:timed, clock: -> { times.shift }) { :paid }
+
+    assert_equal [:paid, 0.25], [value, duration]
+  end
+
+  def test_narrate_and_timed_are_private
     refute_respond_to Checkout.new, :narrate
+    refute_respond_to Checkout.new, :timed
   end
 end

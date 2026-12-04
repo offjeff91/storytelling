@@ -42,5 +42,15 @@ module Storytelling
       raise Unfinished, "the block left with return or break; end it with its value" unless told
       Storytelling.publish(subject)
     end
+
+    # Runs the block and returns its value and the seconds it took, for a
+    # step's duration:
+    #
+    #   response, duration = timed(clock:) { llm.chat(...) }
+    def timed(clock: -> { Time.now })
+      started = clock.call
+      value = yield
+      [value, clock.call - started]
+    end
   end
 end
