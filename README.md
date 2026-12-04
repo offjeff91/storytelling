@@ -7,7 +7,7 @@ It takes from your code what code can show, and asks you only for the
 rest: declare which method is the story and which are its steps, and every
 call is recorded with its arguments, value, time and outcome. It was written for
 [tiny_agent](../tiny-agent), which uses it to tell each question an LLM
-agent answered, and it is written to be read like it: about 640 lines, no
+agent answered, and it is written to be read like it: about 700 lines, no
 dependencies.
 
 **Contents:**
@@ -59,7 +59,10 @@ Chronicle: ok in 1.2 s, 2 steps.
 What code shows, storytelling takes: when the story started and ended, how
 it ended (its value, or the error, which goes on), and each step's
 arguments, value and duration, in order. A step called outside a story
-just runs. What code cannot show, the class gives:
+just runs. The default story also says where the time went when one step
+took at least half of it ("Most of the time (75%) went to pay."), and
+tells calls of the same method in a row in one line ("ship called 3
+times, with "Post", "Air" and "Sea", 300 ms in all."). What code cannot show, the class gives:
 
 | Option | What it gives |
 |---|---|
@@ -122,8 +125,17 @@ Each block runs inside the story (`instance_exec`), so it can call
 | `seconds(value)` | `301 ms`, `2.5 s` |
 | `number(value)` | `1,234,567` |
 | `plural(count, word)` | `1 step`, `2 steps` |
+| `list(items, last: "and")` | `rent, groceries and pets` |
+| `article(word)` | `a step`, `an error`, `an hour`, `a user` |
+| `ordinal(number)` | `1st`, `12th`, `22nd` |
+| `ago(time, now: Time.now)` | `just now`, `3 minutes ago`, `yesterday` |
 
 They are also module methods: `Storytelling::Format.seconds(0.5)`.
+
+A header block that returns `nil` adds no line, so a header can speak
+only when it has something to say. To tell several steps in one line,
+override the private `step_texts`, which returns one text per numbered
+line.
 
 A step the story has no line for raises `ArgumentError`
 (`OrderStory does not know how to tell a Refunded`). The declarations
@@ -304,8 +316,8 @@ same file are not coordinated: for that, write a recorder for a database.
 
 | Name | Methods |
 |---|---|
-| `Storytelling::Story` | Class: `header { }`, `step(StepClass) { \|step\| }`, `headers`, `step_lines`. Instance: `new(subject)`, `to_s`, and private `subject`. |
-| `Storytelling::Format` | `MAX_TEXT` (200), `quote`, `cut`, `seconds`, `number`, `plural`. |
+| `Storytelling::Story` | Class: `header { }`, `step(StepClass) { \|step\| }`, `headers`, `step_lines`. Instance: `new(subject)`, `to_s`, and private `subject` and `step_texts`. |
+| `Storytelling::Format` | `MAX_TEXT` (200), `quote`, `cut`, `seconds`, `number`, `plural`, `list`, `article`, `ordinal`, `ago`. |
 | `Storytelling::Narrated` | `narrates(name, as:, with:, reader:, clock:)`, `step(name, as:)`; `Narrated::CURRENT` (the fiber storage key). |
 | `Storytelling::Call` | `name`, `args`, `value`, `duration`, the default step. |
 | `Storytelling::Narrator` | Private `narrate(subject, clock: -> { Time.now }) { }` and `timed(clock: -> { Time.now }) { }`; `Narrator::Unfinished`. |
