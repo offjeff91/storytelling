@@ -165,3 +165,28 @@ class StoryForTest < Minitest::Test
     assert_equal :late, truck.story.told.status
   end
 end
+
+# Names in the texts file that the script does not have are warned about.
+class TextProblemsTest < Minitest::Test
+  class Oven
+    def call = bake
+
+    def bake = :done
+  end
+
+  def test_unknown_steps_calls_and_methods_are_told_at_load
+    script = Storytelling::Script.new(Oven)
+    script.instance_variable_set(:@texts, {
+      "header" => ["%{calls.bake} %{calls.fry} %{chronicle.weight}"],
+      "steps" => {"bake" => "Baked.", "boil" => "Boiled."}
+    })
+    script.story_for(:call) { tell :itself, from: :bake }
+
+    _, warned = capture_io { script.apply }
+
+    assert_match(/steps\.boil in the texts file/, warned)
+    assert_match(/%\{calls\.fry\}: no step fry/, warned)
+    assert_match(/%\{chronicle\.weight\}: the story has no weight/, warned)
+    refute_match(/calls\.bake/, warned)
+  end
+end

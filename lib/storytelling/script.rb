@@ -228,6 +228,29 @@ module Storytelling
       # TinyAgent::Agent::Run).
       @narration ||= {on: Object.const_get(@target.name.split("::").first), as: :narrate, body: nil} if text(:narration) && @target.name
       make_narration(chronicle) if @narration
+      text_problems(chronicle).each { |problem| warn "storytelling: #{problem}" }
+    end
+
+    # What the texts file names that this script does not have: a step under
+    # steps:, %{calls.<step>}, %{chronicle.<method>}, %{total.<name>}. Told
+    # at load, so a typo shows before a story is.
+    def text_problems(chronicle)
+      return [] unless @texts
+      steps = @steps.keys.map(&:to_s)
+      problems = (text(:steps) || {}).keys.reject { |name| steps.include?(name) }
+        .map { |name| "steps.#{name} in the texts file: #{@target} has no step #{name}" }
+      lines = Array(text(:header)) + [text(:narration, "summary")].compact
+      lines.flat_map { |line| line.scan(/%\{([\w.]+)\}/).flatten }.uniq.each do |path|
+        kind, name = path.split(".")
+        problem =
+          case kind
+          when "calls" then "%{#{path}}: no step #{name}" unless steps.include?(name)
+          when "chronicle" then "%{#{path}}: the story has no #{name}" unless chronicle.method_defined?(name)
+          when "total" then "%{#{path}}: no total or field #{name}" unless chronicle.method_defined?(name)
+          end
+        problems << problem if problem
+      end
+      problems
     end
 
     # What Storytelling.configure set: the recorders built from log:,
