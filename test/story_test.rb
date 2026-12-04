@@ -36,6 +36,15 @@ class StorytellingStoryTest < Minitest::Test
     assert_equal "StorytellingStoryTest::OrderStory does not know how to tell a Symbol", error.message
   end
 
+  def test_a_line_for_an_ancestor_tells_its_descendants
+    story = Class.new(Storytelling::Story) do
+      step(Paid) { |paid| "Paid #{paid.amount}." }
+      step(Object) { |other| "Something else: #{other}." }
+    end
+
+    assert_equal "\n1. Paid 5.\n2. Something else: refunded.", story.new(Order.new(1, [Paid.new(amount: 5), :refunded])).to_s
+  end
+
   def test_declarations_belong_to_their_class
     other = Class.new(Storytelling::Story) { header { "Other" } }
 

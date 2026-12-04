@@ -53,9 +53,12 @@ module Storytelling
 
     attr_reader :subject
 
+    # The line declared for the step's class, or for its nearest ancestor,
+    # so step(Object) tells any step no other line does.
     def step_line(step)
-      line = self.class.step_lines.fetch(step.class) { raise ArgumentError, "#{self.class} does not know how to tell a #{step.class}" }
-      instance_exec(step, &line)
+      type = step.class.ancestors.find { |ancestor| self.class.step_lines.key?(ancestor) }
+      raise ArgumentError, "#{self.class} does not know how to tell a #{step.class}" unless type
+      instance_exec(step, &self.class.step_lines[type])
     end
   end
 end
