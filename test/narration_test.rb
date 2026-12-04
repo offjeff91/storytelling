@@ -3,6 +3,10 @@ require "test_helper"
 class NarrationTest < Minitest::Test
   Order = Struct.new(:number) do
     def story = "Order #{number}"
+
+    def duration = 0.5
+
+    def total = number * 10
   end
 
   # A subclass with a closing line and its own empty text.
@@ -10,8 +14,6 @@ class NarrationTest < Minitest::Test
     private
 
     def summary = "#{plural(subjects.size, "order")} in all."
-
-    def plural(count, word) = Storytelling::Format.plural(count, word)
 
     def nothing_told = "No orders."
   end
@@ -23,7 +25,7 @@ class NarrationTest < Minitest::Test
       :done
     end
 
-    assert_equal "Order 1\n\nOrder 2", narration.to_s
+    assert_equal "Order 1\n\nOrder 2\n\nIn total: 2 stories, 1.0 s.", narration.to_s
     assert_equal :done, narration.value
   end
 
@@ -46,5 +48,12 @@ class NarrationTest < Minitest::Test
     assert_instance_of OrdersNarration, narration
     assert_equal "Order 1\n\n1 order in all.", narration.to_s
     assert_equal "No orders.", OrdersNarration.narrate {}.to_s
+  end
+
+  def test_it_adds_up_durations_and_any_value
+    narration = Storytelling.narrate { [1, 2].each { |n| Storytelling.publish(Order.new(n)) } }
+
+    assert_equal [1.0, 30], [narration.duration, narration.total(:total)]
+    assert_nil Storytelling.narrate {}.total(:total)
   end
 end

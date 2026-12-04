@@ -9,6 +9,8 @@ module Storytelling
   # line (summary) and say what it reads when nothing was told
   # (nothing_told); narrate on the subclass returns one of its own.
   class Narration
+    include Format
+
     attr_reader :subjects, :value
 
     def self.narrate(only: nil)
@@ -27,10 +29,24 @@ module Storytelling
       [*subjects.map(&:story), summary].compact.join("\n\n")
     end
 
+    # Seconds of every subject that knows its duration.
+    def duration
+      subjects.sum { |subject| subject.respond_to?(:duration) ? subject.duration.to_f : 0 }
+    end
+
+    # The sum of one value over the subjects, with +, skipping nils: usage
+    # objects add up as well as numbers. nil when no subject has one.
+    def total(name)
+      subjects.filter_map { |subject| subject.public_send(name) }.reduce(:+)
+    end
+
     private
 
-    # A last paragraph after the stories, or nil for none.
-    def summary = nil
+    # A last paragraph after the stories: by default, how many and how long.
+    # A subclass adds its own totals, or returns nil for none.
+    def summary
+      "In total: #{subjects.size} stories, #{seconds(duration)}." if subjects.size > 1
+    end
 
     def nothing_told = "Nothing was told."
   end
