@@ -37,6 +37,7 @@ module Storytelling
     def initialize(target)
       @target = target
       @steps = {}
+      @step_by = {}
       @headers = []
       @outcomes = {}
       @totals = {}
@@ -52,8 +53,23 @@ module Storytelling
 
     # How a call of a step method reads: the block gets its value, its
     # duration as text, and its arguments.
-    def step(name, &line)
+    #
+    # Without a block, the line comes from the texts file: steps.<name>,
+    # or with by: (a member of the value, such as :stop) steps.<name>.<its
+    # value>, falling back to steps.<name>.other. Its %{...} parts are the
+    # value's members, %{took} and %{args}; a dotted part reads further in,
+    # through arrays too: %{tool_calls.name} is every name, joined by commas.
+    def step(name, by: nil, &line)
       @steps[name] = line
+      @step_by[name] = by
+    end
+
+    # The text for a call of a step with no block, or nil.
+    def step_text(call)
+      by = @step_by[call.name]
+      return text(:steps, call.name) unless by
+      texts = text(:steps, call.name)
+      texts && (texts[call.value.public_send(by).to_s] || texts["other"])
     end
 
     # A header line; without any, "Told: ok in 1.2 s, 3 steps."
@@ -208,28 +224,58 @@ module Storytelling
         return instance_exec((status == :error) ? chronicle.error : chronicle.value, &saying) if saying.respond_to?(:call)
 
         extra = @script.outcome_values
-        format(saying, **values, **(extra ? instance_exec(&extra) : {}))
+        fill(saying, values.merge(extra ? instance_exec(&extra) : {}))
       end
 
-      # What a text from the file can use, with no code: the members of the
-      # story's value (a Data or Struct, such as %{status} and %{text}), the
-      # chronicle's fields, %{error} and %{took}. Strings are cut to
-      # MAX_TEXT characters.
+      # What an outcome text from the file can use, with no code: the
+      # members of the story's value (a Data or Struct, such as %{status}
+      # and %{text}), the chronicle's fields, %{error} and %{took}.
       def values
-        value = chronicle.value
-        members = (value.is_a?(Data) || value.is_a?(Struct)) ? value.to_h : {}
         fields = chronicle.class.declared_fields.keys.to_h { |name| [name, chronicle.public_send(name)] }
-        all = {**members, **fields, error: chronicle.error, took: chronicle.duration && seconds(chronicle.duration)}
-        all.transform_values { |item| item.is_a?(String) ? cut(item) : item }
+        {**members(chronicle.value), **fields, error: chronicle.error, took: chronicle.duration && seconds(chronicle.duration)}
+      end
+
+      # Puts values into the %{name} parts of text. A dotted name reads
+      # further in, through arrays; an array is shown joined by commas, and
+      # a string cut to MAX_TEXT characters.
+      def fill(text, values)
+        text.gsub(/%\{([\w.]+)\}/) do
+          first, *rest = Regexp.last_match(1).split(".")
+          found = values.fetch(first.to_sym) { raise KeyError, "no value for %{#{first}} in #{text.inspect}" }
+          shown(rest.reduce(found) { |item, name| dig(item, name) })
+        end
       end
 
       private
 
       def line_for(step)
         @step = step
-        line = step.is_a?(Call) && @script.steps[step.name]
-        return Chronicle::Story.new(chronicle).send(:step_line, step) unless line
-        instance_exec(step.value, seconds(step.duration), *step.args, &line)
+        return Chronicle::Story.new(chronicle).send(:step_line, step) unless step.is_a?(Call)
+
+        line = @script.steps[step.name]
+        return instance_exec(step.value, seconds(step.duration), *step.args, &line) if line
+
+        text = @script.step_text(step)
+        return Chronicle::Story.new(chronicle).send(:step_line, step) unless text
+        fill(text, {**members(step.value), took: seconds(step.duration), args: step.args})
+      end
+
+      def members(value) = (value.is_a?(Data) || value.is_a?(Struct)) ? value.to_h : {}
+
+      def dig(item, name)
+        case item
+        when Array then item.map { |each| dig(each, name) }
+        when Hash then item[name.to_sym]
+        else item.public_send(name)
+        end
+      end
+
+      def shown(item)
+        case item
+        when Array then item.map { |each| shown(each) }.join(", ")
+        when String then cut(item)
+        else item.to_s
+        end
       end
 
       def kind = chronicle.class.name.to_s.split("::").last

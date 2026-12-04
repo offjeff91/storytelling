@@ -1,3 +1,7 @@
 # The texts for convention_test.rb.
 outcome:
   slow: "Slow (%{took}): %{note}"
+steps:
+  pack:
+    full: "Packed %{boxes.label} (%{took}), given %{args}."
+    other: "Nothing to pack."

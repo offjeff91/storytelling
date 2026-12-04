@@ -4,14 +4,32 @@ require "test_helper"
 # it by the script's own file name, with no texts call.
 class ConventionTest < Minitest::Test
   Outcome = Data.define(:status, :note)
+  Box = Data.define(:label)
+  Packed = Data.define(:kind, :boxes)
 
   class Job
-    def call = Outcome.new(status: :slow, note: "x" * 300)
+    def call
+      pack(2)
+      pack(0)
+      Outcome.new(status: :slow, note: "x" * 300)
+    end
+
+    def pack(count) = Packed.new(kind: count.zero? ? :empty : :full, boxes: Array.new(count) { |i| Box.new(label: "B#{i}") })
   end
 
   Storytelling.tell(Job) do
     story :call
+    step :pack, by: :kind
     outcome by: :status
+  end
+
+  def test_step_lines_come_from_the_file_by_a_member_with_dotted_values
+    job = Job.new
+    job.call
+    lines = job.chronicle.story.lines(chomp: true)
+
+    assert_match(/\A1\. Packed B0, B1 \(\d+ ms\), given 2\.\z/, lines[2])
+    assert_equal "2. Nothing to pack.", lines[3]
   end
 
   def test_the_texts_file_named_like_the_script_is_read_and_filled
