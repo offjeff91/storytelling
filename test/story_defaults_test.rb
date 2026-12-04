@@ -55,13 +55,12 @@ class SayTest < Minitest::Test
   end
 
   Storytelling.tell Chat do
-    story :call
+    story :call, say: :status
     say :mood, from: :greet
-    say :status, from: :call
     texts "say_test.en.yml"
   end
 
-  def test_say_picks_the_step_line_and_the_outcome_by_a_member
+  def test_story_say_and_say_from_pick_the_outcome_and_step_lines_by_a_member
     chat = Chat.new
     chat.call
 

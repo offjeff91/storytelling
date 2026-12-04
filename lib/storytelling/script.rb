@@ -54,7 +54,10 @@ module Storytelling
     # clock:, a clock method of the class is the clock, if it has one.
     # Without with:, the fields whose default is a lambda are read by it,
     # inside the object: fields question: -> { @messages.last[:text] }.
-    def story(name, as: nil, reader: nil, with: nil, clock: nil)
+    # say: tells the story's end by a member of its value, with the line at
+    # outcome.<that member> in the texts file: story :call, say: :status.
+    def story(name, as: nil, reader: nil, with: nil, clock: nil, say: nil)
+      @by = say if say
       @story = {name:, as:, reader:, with:, clock:}
     end
 
