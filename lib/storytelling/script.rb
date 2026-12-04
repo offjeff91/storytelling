@@ -223,6 +223,10 @@ module Storytelling
       @target.send(:private, reader) unless @record || @story[:reader]
       @target.define_method(:story) { (told = send(reader)) && Told.new(told) } unless @target.method_defined?(:story)
       Script.registry[chronicle] = self
+      # Without narration on:, a narration: section in the texts file puts
+      # narrate on the target's top-level namespace (TinyAgent for
+      # TinyAgent::Agent::Run).
+      @narration ||= {on: Object.const_get(@target.name.split("::").first), as: :narrate, body: nil} if text(:narration) && @target.name
       make_narration(chronicle) if @narration
     end
 

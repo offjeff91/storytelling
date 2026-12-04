@@ -103,7 +103,7 @@ Told: Delivered.
 | `header { }` | A header line; without any, `Told: <outcome>`. `header :question, size: 0` instead declares the fields the header tells, read from the object (see `fields`). |
 | `fields name, other: default` | The fields of the chronicle without naming its class: the script makes it, hidden. When the story starts, each field is read inside the object: by its lambda default, else by the object's method of that name, else by its `@name` instance variable (`fields :question` reads `@question`). Then `checkout.story` is the told text (a `String`), with the chronicle behind it in `checkout.story.told`. |
 | `record "Shop::Delivery" do ... end` | Makes the chronicle class and names it; the block is its body: `fields`, and methods such as `def paid = total(:paid)`. |
-| `narration on: Shop do ... end` | Defines `Shop.narrate { }`, a `Narration` of this script's chronicles (`stories`, each one's text; `subjects`, the chronicles); the block is its body, such as a private `summary`. |
+| `narration on: Shop do ... end` | Without this line, a `narration:` section in the texts file is enough: `narrate` goes on the top-level namespace of the class told (`Shop` for `Shop::Checkout`). Defines `Shop.narrate { }`, a `Narration` of this script's chronicles (`stories`, each one's text; `subjects`, the chronicles); the block is its body, such as a private `summary`. |
 | `record_to { [recorders] }` | Hands each chronicle to these recorders when its story ends, also after an error. Asked again each time. Without it, the recorders set by `Storytelling.configure`. |
 | `helpers { def ... }` | Methods for the blocks. |
 
