@@ -35,7 +35,9 @@ module Storytelling
     # (with with's fields, read inside the object), keeps it in reader, and
     # runs the method inside narrate, so the chronicle hears how it ended
     # and is published. clock: names a method returning a clock, for tests.
-    def narrates(name, as: Chronicle, with: nil, reader: :chronicle, clock: nil)
+    # record_to:, a callable returning recorders, hands them the chronicle
+    # once it ends (Recorders.record), also when the method raised.
+    def narrates(name, as: Chronicle, with: nil, reader: :chronicle, clock: nil, record_to: nil)
       attr_reader reader
       variable = :"@#{reader}"
       hidden = private_method_defined?(name)
@@ -53,6 +55,7 @@ module Storytelling
           narrate(chronicle, clock: now) { super(*args, **kwargs, &block) }
         ensure
           Fiber[CURRENT] = outer
+          Recorders.record(chronicle, to: record_to.call) if record_to && chronicle
         end
         private name if hidden
       end

@@ -73,6 +73,25 @@ module Storytelling
       @totals[name] = {from:, by:, start:}
     end
 
+    # The chronicle class, made here and named path ("Shop::Delivery"); the
+    # block is its body: fields, and methods such as totals.
+    def record(path, &body)
+      @record = {path:, body:}
+    end
+
+    # A narrate method on owner (owner.narrate { }) returning a Narration
+    # of this script's chronicles; the block is the Narration subclass's
+    # body, such as its summary.
+    def narration(on:, as: :narrate, &body)
+      @narration = {on:, as:, body:}
+    end
+
+    # Where each chronicle goes once its story ends: the block returns the
+    # recorders, asked again each time.
+    def record_to(&recorders)
+      @record_to = recorders
+    end
+
     # Methods for the lines, defined in the block.
     def helpers(&block)
       return @helpers unless block
@@ -83,11 +102,12 @@ module Storytelling
       raise ArgumentError, "the script for #{@target} needs a story: story :method_name" unless @story
       [@story[:name], *@steps.keys].each { |name| check(name) }
 
-      chronicle = @story[:as] || @target.const_set(:Told, Class.new(Chronicle))
+      chronicle = @story[:as] || made_record
       @target.extend(Narrated) unless @target.is_a?(Narrated)
-      @target.narrates(@story[:name], as: chronicle, **@story.slice(:reader, :with, :clock))
+      @target.narrates(@story[:name], as: chronicle, record_to: @record_to, **@story.slice(:reader, :with, :clock))
       @steps.each_key { |name| @target.step(name) }
       Script.registry[chronicle] = self
+      make_narration(chronicle) if @narration
     end
 
     def tell(chronicle) = Telling.new(self, chronicle).to_s
@@ -107,6 +127,22 @@ module Storytelling
     end
 
     private
+
+    def made_record
+      return @target.const_set(:Told, Class.new(Chronicle)) unless @record
+
+      *outer, name = @record[:path].split("::")
+      parent = outer.empty? ? Object : Object.const_get(outer.join("::"))
+      chronicle = parent.const_set(name, Class.new(Chronicle))
+      chronicle.class_eval(&@record[:body]) if @record[:body]
+      chronicle
+    end
+
+    def make_narration(chronicle)
+      narration = chronicle.const_set(:Narration, Class.new(Narration))
+      narration.class_eval(&@narration[:body]) if @narration[:body]
+      @narration[:on].define_singleton_method(@narration[:as]) { |&block| narration.narrate(only: chronicle, &block) }
+    end
 
     def check(name)
       return if @target.method_defined?(name) || @target.private_method_defined?(name)

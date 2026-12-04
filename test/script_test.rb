@@ -101,4 +101,40 @@ class ScriptTest < Minitest::Test
 
     assert_match(/\AJob: ok in .*\n\n1\. Worked 6\.\z/, job.chronicle.story)
   end
+
+  module Shop
+    class Packer
+      def call = pack(3)
+
+      def pack(boxes) = boxes
+    end
+  end
+
+  MEMORY = Storytelling::Recorders::Memory.new
+
+  Storytelling.tell Shop::Packer do
+    record "ScriptTest::Shop::Packing" do
+      fields boxes: 0
+
+      def packed = total(:packed)
+    end
+    story :call
+    step :pack
+    total :packed, from: :pack, by: ->(boxes) { boxes }
+    narration on: Shop do
+      private
+
+      def summary = "#{total(:packed)} boxes in all."
+    end
+    record_to { [MEMORY] }
+  end
+
+  def test_record_narration_and_record_to
+    narration = Shop.narrate { 2.times { Shop::Packer.new.call } }
+
+    assert_equal [Shop::Packing, Shop::Packing], narration.subjects.map(&:class)
+    assert_equal 3, narration.subjects.first.packed
+    assert_equal "6 boxes in all.", narration.to_s.lines.last
+    assert_equal narration.subjects, MEMORY.records.last(2)
+  end
 end
