@@ -43,6 +43,9 @@ module Storytelling
       [*subjects.map(&:story), summary].compact.join("\n\n")
     end
 
+    # Each subject's story, as text (Told).
+    def stories = subjects.map { |subject| Told.new(subject) }
+
     # Seconds of every subject that knows its duration.
     def duration
       subjects.sum { |subject| subject.respond_to?(:duration) ? subject.duration.to_f : 0 }

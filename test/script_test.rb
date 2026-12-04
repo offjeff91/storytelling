@@ -98,9 +98,9 @@ class ScriptTest < Minitest::Test
     odd = Parcel.new(:odd)
     odd.call
 
-    assert_equal "Told: Late by 4 days.", late.chronicle.story.lines.first.chomp
-    assert_equal "Told: Lost.", lost.chronicle.story.lines.first.chomp
-    assert_match(/\ATold: odd in/, odd.chronicle.story)
+    assert_equal "Told: Late by 4 days.", late.story.lines.first.chomp
+    assert_equal "Told: Lost.", lost.story.lines.first.chomp
+    assert_match(/\ATold: odd in/, odd.story)
   end
 
   def test_a_missing_method_fails_when_the_script_loads
@@ -131,7 +131,7 @@ class ScriptTest < Minitest::Test
     job = klass.new
     job.call
 
-    assert_match(/\AJob: ok in .*\n\n1\. Worked 6\.\z/, job.chronicle.story)
+    assert_match(/\AJob: ok in .*\n\n1\. Worked 6\.\z/, job.story)
   end
 
   module Shop

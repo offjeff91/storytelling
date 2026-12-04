@@ -65,6 +65,48 @@ class SayTest < Minitest::Test
     chat = Chat.new
     chat.call
 
-    assert_equal "Told: Fine.\n\n1. Smiled.", chat.chronicle.story
+    assert_equal "Told: Fine.\n\n1. Smiled.", chat.story
+  end
+end
+
+# A script with no record: fields, story, settings by the class.
+class UnnamedTest < Minitest::Test
+  class Kettle
+    def initialize(cups) = @cups = cups
+
+    def call = boil
+
+    def boil = :boiled
+  end
+
+  Storytelling.tell Kettle do
+    fields cups: -> { @cups }
+    tell_story_of :call do
+      step :boil
+    end
+  end
+
+  def teardown = Storytelling.configure(Kettle)
+
+  def test_the_story_is_text_with_the_chronicle_behind_it
+    kettle = Kettle.new(3)
+    kettle.call
+
+    assert_kind_of String, kettle.story
+    assert_match(/\ATold: ok in .*\n\n1\. /, kettle.story)
+    assert_equal 3, kettle.story.told.cups
+    refute_respond_to kettle, :told
+  end
+
+  def test_settings_are_configured_by_the_class_told
+    Storytelling.configure(Kettle, fee: 2)
+
+    assert_equal 2, Kettle::Told.settings[:fee]
+  end
+
+  def test_a_narration_gives_the_stories_as_text
+    narration = Storytelling::Narration.narrate { Kettle.new(1).call }
+
+    assert_equal [narration.subjects.first.story], narration.stories
   end
 end

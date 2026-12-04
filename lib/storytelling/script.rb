@@ -160,6 +160,16 @@ module Storytelling
       @prices[as] = {path: path.to_s.split("."), per:, setting:, round:}
     end
 
+    # The fields of the chronicle the script makes, without naming it: the
+    # same as fields inside record. A lambda default is read inside the
+    # object when the story starts.
+    def fields(*required, **optional)
+      @fields = [required, optional]
+    end
+
+    # Whether owner names this script: its class, or where its narration is.
+    def tells?(owner) = owner == @target || owner == @narration&.dig(:on)
+
     # The chronicle class, made here and named path ("Shop::Delivery"); the
     # block is its body: fields, and methods such as totals.
     def record(path, &body)
@@ -208,6 +218,9 @@ module Storytelling
         reader: @story[:reader] || default_reader, clock: @story[:clock] || default_clock,
         with: @story[:with] || field_readers(chronicle))
       @steps.each_key { |name| @target.step(name) }
+      reader = @story[:reader] || default_reader
+      @target.send(:private, reader) unless @record || @story[:reader]
+      @target.define_method(:story) { (told = send(reader)) && Told.new(told) } unless @target.method_defined?(:story)
       Script.registry[chronicle] = self
       make_narration(chronicle) if @narration
     end
@@ -250,7 +263,7 @@ module Storytelling
     def default_tag = @chronicle.name.to_s.split("::").first.gsub(/(?<=[a-z0-9])(?=[A-Z])/, "_").downcase
 
     def default_reader
-      return :chronicle unless @record
+      return :told unless @record
       @record[:path].split("::").last.gsub(/(?<=[a-z0-9])(?=[A-Z])/, "_").downcase.to_sym
     end
 
@@ -262,8 +275,14 @@ module Storytelling
     end
 
     def made_record
-      return @target.const_set(:Told, Class.new(Chronicle)) unless @record
+      chronicle = unnamed_record || named_record
+      chronicle.fields(*@fields[0], **@fields[1]) if @fields
+      chronicle
+    end
 
+    def unnamed_record = (@target.const_set(:Told, Class.new(Chronicle)) unless @record)
+
+    def named_record
       *outer, name = @record[:path].split("::")
       parent = outer.empty? ? Object : Object.const_get(outer.join("::"))
       chronicle = parent.const_set(name, Class.new(Chronicle))
@@ -378,7 +397,7 @@ module Storytelling
   #   Storytelling.configure Shop::Delivery, log: true, file: "log/deliveries.jsonl", keep_for: 7, fee: 2.5
   #   Shop::Delivery.settings[:fee] # => 2.5
   def self.configure(chronicle_class, **options)
-    script = Script.for(chronicle_class)
+    script = Script.for(chronicle_class) || Script.registry.values.find { |each| each.tells?(chronicle_class) }
     raise ArgumentError, "no script tells #{chronicle_class}: load it before configuring" unless script
     script.configure(**options)
   end
