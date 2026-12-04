@@ -3,14 +3,16 @@
 Tell what your code did, step by step, in plain English. Listen to it from
 outside a block, and keep it in memory, a log or a file.
 
-It takes from your code what code can show, and asks you only for the
-rest: declare which method is the story and which are its steps, and every
-call is recorded with its arguments, value, time and outcome. It was written for
+With no setup at all, `Storytelling.watch { ... }` tells every call your
+code made inside the block. For code that runs every day, declare which
+method is the story and which are its steps, and only those are recorded,
+with their arguments, value, time and outcome. It was written for
 [tiny_agent](../tiny-agent), which uses it to tell each question an LLM
-agent answered, and it is written to be read like it: about 790 lines, no
+agent answered, and it is written to be read like it: about 880 lines, no
 dependencies.
 
 **Contents:**
+[Just watch](#just-watch) ·
 [Declare it](#declare-it) ·
 [A story](#a-story) ·
 [Narrate the work](#narrate-the-work) ·
@@ -20,6 +22,40 @@ dependencies.
 [API reference](#api-reference) ·
 [Design decisions](#design-decisions) ·
 [Running the tests](#running-the-tests)
+
+## Just watch
+
+```ruby
+gem "storytelling"
+```
+
+```ruby
+puts Storytelling.watch { Checkout.for(order).call }
+```
+
+```
+Watched: ok in 1.2 s, 5 steps.
+Most of the time (98%) went to Checkout#call.
+
+1. Checkout.for(#<Order 42>) took 0 ms: #<Checkout ...>
+2. Checkout#initialize(#<Order 42>) took 0 ms: #<Order 42>
+3. Checkout#call() took 1.2 s: :sent
+4. Checkout#pay(1250) took 800 ms: #<Receipt 7>
+5. Checkout#ship("Post") took 400 ms: :sent
+```
+
+Nothing to declare: a `TracePoint` hears each Ruby method that starts
+and returns while the block runs, and keeps those defined in files under
+`root:` (the current directory) and outside any gem, in the order they
+began. `depth: 2` keeps two levels of your own calls; raise it to see
+further in. The result is a [`Narration`](#listen-to-a-block): `to_s`,
+`value` (what the block returned), and `subjects.first`, a
+`Storytelling::Watch::Watched` chronicle of `Call` steps. An error in the
+block is raised again.
+
+It only hears the thread that called it, and it slows every method call
+while it runs: use it to explore, and `Narrated` below for what runs in
+production.
 
 ## Declare it
 
@@ -317,6 +353,7 @@ same file are not coordinated: for that, write a recorder for a database.
 |---|---|
 | `Storytelling::Story` | Class: `header { }`, `step(StepClass) { \|step\| }`, `headers`, `step_lines`. Instance: `new(subject)`, `to_s`, and private `subject` and `step_texts`. |
 | `Storytelling::Format` | `MAX_TEXT` (200), `quote`, `cut`, `seconds`, `number`, `plural`, `list`, `article`, `ordinal`, `ago`. |
+| `Storytelling.watch(root: Dir.pwd, depth: 2) { }` | A `Narration` of one `Watch::Watched` chronicle of the block's calls. |
 | `Storytelling::Narrated` | `narrates(name, as:, with:, reader:, clock:)`, `step(name, as:)`; `Narrated::CURRENT` (the fiber storage key). |
 | `Storytelling::Call` | `name`, `args`, `value`, `duration`, the default step. |
 | `Storytelling::Narrator` | Private `narrate(subject, clock: -> { Time.now }) { }` and `timed(clock: -> { Time.now }) { }`; `Narrator::Unfinished`. |
@@ -328,6 +365,9 @@ same file are not coordinated: for that, write a recorder for a database.
 
 ## Design decisions
 
+- **Watch to explore, declare to keep.** `watch` needs nothing but
+  costs time on every call and records everything; `Narrated` costs only
+  on the declared methods. One gem, two prices, the same stories.
 - **Infer, then ask.** `Narrated` wraps methods with `Module#prepend`,
   not `TracePoint`: only the declared methods, visible in `ancestors`,
   with nothing to switch on or off. The class adds only what code cannot
