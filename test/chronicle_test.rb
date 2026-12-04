@@ -101,10 +101,11 @@ class ChronicleTest < Minitest::Test
     assert_equal "Chronicle: still running, 0 steps so far.", running.story.lines.first.chomp
   end
 
-  def test_a_call_keeps_arguments_and_value_as_strings_in_its_hash
+  def test_a_call_goes_through_json_with_its_values
     call = Storytelling::Call.new(name: :pay, args: [Packed.new(boxes: 1)], value: :paid, duration: 0.1)
+    json = JSON.parse(JSON.generate(Storytelling::Plain.dump(call)), symbolize_names: true)
 
-    assert_equal({name: :pay, args: ["#<data ChronicleTest::Packed boxes=1>"], value: ":paid", duration: 0.1}, call.to_h)
+    assert_equal call, Storytelling::Plain.load(json)
   end
 
   def test_fields_have_defaults_readers_and_checks

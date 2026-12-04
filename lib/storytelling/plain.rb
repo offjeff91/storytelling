@@ -9,11 +9,11 @@ module Storytelling
   #   Plain.load({type: "Paid", amount: 10, via: ":card"})
   #   # => #<data Paid amount=10, via=:card>
   #
-  # A Data object keeps its class name in type, and its own to_h decides
+  # A Data or Struct object keeps its class name in type, and its own to_h decides
   # what is saved. A symbol is saved as ":name": a string that looks like
   # one comes back as a symbol. A time is saved as ISO 8601 and stays a
   # string, as only the chronicle knows which strings are times. Loading
-  # only builds Data classes, never any other constant named in a file.
+  # only builds Data and Struct classes, never any other constant named in a file.
   module Plain
     SYMBOL = /\A:\w+\z/
 
@@ -21,7 +21,7 @@ module Storytelling
 
     def dump(value)
       case value
-      when Data then {type: value.class.name, **dump(value.to_h)}
+      when Data, Struct then {type: value.class.name, **dump(value.to_h)}
       when Hash then value.to_h { |key, item| [key, dump(item)] }
       when Array then value.map { |item| dump(item) }
       when Symbol then ":#{value}"
@@ -41,7 +41,8 @@ module Storytelling
 
     def build(hash)
       type = Object.const_get(hash[:type])
-      raise ArgumentError, "#{hash[:type]} is not a Data class" unless type.is_a?(Class) && type < Data
+      plain = type.is_a?(Class) && (type < Data || type < Struct)
+      raise ArgumentError, "#{hash[:type]} is not a Data or Struct class" unless plain
       type.new(**load(hash.except(:type)))
     end
     private_class_method :build

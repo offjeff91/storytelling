@@ -1,0 +1,176 @@
+module Storytelling
+  # Tells a class's work from outside it: the class keeps no line of
+  # storytelling, and one script says which method is the story, which
+  # are its steps, and what each value reads like.
+  #
+  #   Storytelling.tell Checkout do
+  #     story :call, with: -> { {number: @order.number} }
+  #
+  #     step(:pay) { |receipt, took| "Paid #{receipt.amount} (#{took})." }
+  #     step(:ship) { |label, took, carrier| "Shipped with #{carrier} (#{took})." }
+  #
+  #     outcome by: :status,
+  #       ok: "Delivered.",
+  #       timeout: ->(result) { "The post took too long: #{result.wait} days." },
+  #       error: ->(message) { "Failed: #{message}" }
+  #
+  #     total :paid, from: :pay, by: ->(receipt) { receipt.amount }
+  #   end
+  #
+  # tell wraps the methods (Narrated, prepended from outside) and checks
+  # they exist, so a renamed method fails when the script loads. The steps
+  # keep their raw values, arguments and durations; the lines are told only
+  # when someone reads the story, so a chronicle read back from a file
+  # tells the same story.
+  class Script
+    # Each chronicle class told, with its script.
+    def self.registry = @registry ||= {}
+
+    def self.for(chronicle_class)
+      chronicle_class.ancestors.lazy.filter_map { |ancestor| registry[ancestor] }.first
+    end
+
+    attr_reader :steps, :headers, :outcomes
+
+    def initialize(target)
+      @target = target
+      @steps = {}
+      @headers = []
+      @outcomes = {}
+      @totals = {}
+      @helpers = Module.new
+    end
+
+    # The method that is the whole story. as: is the chronicle class; by
+    # default, a new one named Told inside the target. with: gives its
+    # fields, read inside the object.
+    def story(name, as: nil, reader: :chronicle, with: nil, clock: nil)
+      @story = {name:, as:, reader:, with:, clock:}
+    end
+
+    # How a call of a step method reads: the block gets its value, its
+    # duration as text, and its arguments.
+    def step(name, &line)
+      @steps[name] = line
+    end
+
+    # A header line; without any, "Told: ok in 1.2 s, 3 steps."
+    def header(&line)
+      @headers << line
+    end
+
+    # How the story ended, by status: a text, or a lambda given the value
+    # (the error message for :error). by: reads the status from the value,
+    # a method name or a lambda; :running is the text while it runs.
+    def outcome(by: nil, **sayings)
+      @by = by
+      @outcomes = sayings
+    end
+
+    # A sum over the calls of one step: by: reads each value, start: is
+    # where the sum begins (0 by default; anything with +).
+    def total(name, from:, by:, start: 0)
+      @totals[name] = {from:, by:, start:}
+    end
+
+    # Methods for the lines, defined in the block.
+    def helpers(&block)
+      return @helpers unless block
+      @helpers.module_eval(&block)
+    end
+
+    def apply
+      raise ArgumentError, "the script for #{@target} needs a story: story :method_name" unless @story
+      [@story[:name], *@steps.keys].each { |name| check(name) }
+
+      chronicle = @story[:as] || @target.const_set(:Told, Class.new(Chronicle))
+      @target.extend(Narrated) unless @target.is_a?(Narrated)
+      @target.narrates(@story[:name], as: chronicle, **@story.slice(:reader, :with, :clock))
+      @steps.each_key { |name| @target.step(name) }
+      Script.registry[chronicle] = self
+    end
+
+    def tell(chronicle) = Telling.new(self, chronicle).to_s
+
+    def status_of(value)
+      case @by
+      when nil then :ok
+      when Symbol then value.public_send(@by)
+      else @by.call(value)
+      end
+    end
+
+    def total_of(chronicle, name)
+      spec = @totals.fetch(name) { raise ArgumentError, "#{chronicle.class} has no total named #{name}" }
+      chronicle.steps.select { |step| step.is_a?(Call) && step.name == spec[:from] }
+        .map { |call| spec[:by].call(call.value) }.reduce(spec[:start], :+)
+    end
+
+    private
+
+    def check(name)
+      return if @target.method_defined?(name) || @target.private_method_defined?(name)
+      raise ArgumentError, "#{@target} has no method #{name} to tell"
+    end
+
+    # One telling of one chronicle. The script's blocks run inside it
+    # (instance_exec), with the Format helpers, the script's helpers,
+    # chronicle, step (the call being told), calls(name), total(name) and
+    # outcome.
+    class Telling
+      include Format
+
+      attr_reader :chronicle, :step
+
+      def initialize(script, chronicle)
+        @script = script
+        @chronicle = chronicle
+        extend(script.helpers)
+      end
+
+      def to_s
+        heads = @script.headers.empty? ? ["#{kind}: #{outcome}"] : @script.headers.filter_map { |line| instance_exec(&line) }
+        lines = chronicle.steps.each_with_index.map { |step, index| "#{index + 1}. #{line_for(step)}" }
+        [*heads, "", *lines].join("\n")
+      end
+
+      def calls(name) = chronicle.steps.select { |step| step.is_a?(Call) && step.name == name }
+
+      def total(name) = chronicle.total(name)
+
+      def outcome
+        status = chronicle.status || :running
+        saying = @script.outcomes.fetch(status) { return default_outcome }
+        return saying unless saying.respond_to?(:call)
+        instance_exec((status == :error) ? chronicle.error : chronicle.value, &saying)
+      end
+
+      private
+
+      def line_for(step)
+        @step = step
+        line = step.is_a?(Call) && @script.steps[step.name]
+        return Chronicle::Story.new(chronicle).send(:step_line, step) unless line
+        instance_exec(step.value, seconds(step.duration), *step.args, &line)
+      end
+
+      def kind = chronicle.class.name.to_s.split("::").last
+
+      def default_outcome
+        case chronicle.status
+        when nil then "still running, #{plural(chronicle.steps.size, "step")} so far."
+        when :error then "failed in #{seconds(chronicle.duration)}: #{chronicle.error}"
+        else "#{chronicle.status} in #{seconds(chronicle.duration)}, #{plural(chronicle.steps.size, "step")}."
+        end
+      end
+    end
+  end
+
+  # Declares a Script for target and applies it.
+  def self.tell(target, &block)
+    script = Script.new(target)
+    script.instance_eval(&block)
+    script.apply
+    script
+  end
+end

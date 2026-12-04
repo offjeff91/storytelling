@@ -38,6 +38,7 @@ module Storytelling
     def narrates(name, as: Chronicle, with: nil, reader: :chronicle, clock: nil)
       attr_reader reader
       variable = :"@#{reader}"
+      hidden = private_method_defined?(name)
 
       narrated_methods.module_eval do
         define_method(:storytelling_clock) { clock ? send(clock) : -> { Time.now } }
@@ -53,13 +54,16 @@ module Storytelling
         ensure
           Fiber[CURRENT] = outer
         end
+        private name if hidden
       end
     end
 
     # Each call of the method, while a story runs, is one of its steps:
     # as.from_call(args:, value:, duration:) when as is given, a Call
-    # otherwise. Outside a story it just runs. A step method is private.
+    # otherwise. Outside a story it just runs. A step keeps the visibility of
+    # the method it wraps; declared before the method exists, it is private.
     def step(name, as: nil)
+      hidden = !public_method_defined?(name)
       narrated_methods.module_eval do
         define_method(name) do |*args, **kwargs, &block|
           chronicle = Fiber[CURRENT]
@@ -70,7 +74,7 @@ module Storytelling
           chronicle.steps << (as ? as.from_call(args:, value:, duration:) : Call.new(name:, args:, value:, duration:))
           value
         end
-        private name
+        private name if hidden
       end
     end
 

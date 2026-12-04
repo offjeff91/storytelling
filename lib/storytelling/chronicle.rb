@@ -17,7 +17,7 @@ module Storytelling
   class Chronicle
     REQUIRED = Object.new.freeze
 
-    attr_reader :started_at, :finished_at, :status, :error, :steps
+    attr_reader :started_at, :finished_at, :status, :error, :steps, :value
 
     # fields :name declares a required field, fields name: default an
     # optional one. Each gets a reader.
@@ -35,8 +35,9 @@ module Storytelling
     def self.own_fields = @own_fields ||= {}
     private_class_method :own_fields
 
-    def initialize(started_at:, steps: [], finished_at: nil, status: nil, error: nil, **fields)
+    def initialize(started_at:, steps: [], finished_at: nil, status: nil, error: nil, value: nil, **fields)
       @started_at = started_at
+      @value = value
       @steps = steps
       @finished_at = finished_at
       @status = status
@@ -54,6 +55,7 @@ module Storytelling
     # What narrate calls when the work returns value. The status is
     # status_of(value): :ok unless a subclass reads it from the value.
     def finished(value, at:)
+      @value = value
       finish(status_of(value), at:)
     end
 
@@ -69,8 +71,18 @@ module Storytelling
     # In plain English. Without a story of its own, a subclass tells the
     # default one, Chronicle::Story.
     def story
-      Chronicle::Story.new(self).to_s
+      script ? script.tell(self) : Chronicle::Story.new(self).to_s
     end
+
+    # A total its script declares (Script#total), such as tokens used.
+    def total(name)
+      raise ArgumentError, "#{self.class} has no script to total #{name}" unless script
+
+      script.total_of(self, name)
+    end
+
+    # The Script told for this class or a parent, or nil.
+    def script = Script.for(self.class)
 
     # Seconds from start to end, or nil while it runs.
     def duration
@@ -82,7 +94,7 @@ module Storytelling
     def to_h
       fields = self.class.declared_fields.keys.to_h { |name| [name, Plain.dump(public_send(name))] }
       fields.merge(
-        status: status&.to_s, error:,
+        status: status&.to_s, error:, value: Plain.dump(value),
         started_at: started_at.iso8601(6), finished_at: finished_at&.iso8601(6),
         steps: Plain.dump(steps)
       )
@@ -93,7 +105,7 @@ module Storytelling
       new(
         started_at: Time.iso8601(hash[:started_at]),
         finished_at: hash[:finished_at] && Time.iso8601(hash[:finished_at]),
-        status: hash[:status]&.to_sym, error: hash[:error],
+        status: hash[:status]&.to_sym, error: hash[:error], value: Plain.load(hash[:value]),
         steps: Plain.load(hash[:steps]),
         **declared_fields.keys.select { |name| hash.key?(name) }.to_h { |name| [name, Plain.load(hash[name])] }
       )
@@ -101,7 +113,7 @@ module Storytelling
 
     private
 
-    def status_of(_value) = :ok
+    def status_of(value) = script ? script.status_of(value) : :ok
 
     def assign(values)
       unknown = values.keys - self.class.declared_fields.keys

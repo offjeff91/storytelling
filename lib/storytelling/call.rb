@@ -1,10 +1,7 @@
 module Storytelling
   # One call to a method that Narrated#step wraps without a step class: its
-  # name, arguments, value and the seconds it took. to_h keeps arguments and
-  # value as inspect strings, so any of them fits in JSON.
-  Call = Data.define(:name, :args, :value, :duration) do
-    def to_h
-      {name:, args: args.map(&:inspect), value: value.inspect, duration:}
-    end
-  end
+  # name, arguments, value and the seconds it took. Saved through Plain, so
+  # Data and Struct values come back as themselves; anything else is saved
+  # as its to_s.
+  Call = Data.define(:name, :args, :value, :duration)
 end
