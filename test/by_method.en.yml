@@ -2,6 +2,8 @@ call:
   header:
     - "Driver: %{driver}"
     - "%{ending}"
+  footer:
+    - "Carried: %{chronicle.weight.kg} kg."
   ending by status:
     late: "Late."
   carry:

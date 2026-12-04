@@ -2,7 +2,7 @@
 #   a method's name      the method (<%= story_method %>, and its steps inside it)
 #   by <field>           the member of its value that picks the line
 #   a value              one line for that value (other: for the rest)
-#   header, ending, last line, when none: when the line is told
+#   header, footer, ending, last line, when none: when the line is told
 # Each %{...} is filled from what that method returned, plus %{took},
 # %{error} and %{args}. A part in [brackets] is left out when a value in it
 # is nil, zero or empty.
@@ -10,8 +10,10 @@
   header:
     - "<%= class_name.demodulize %>"
     - "%{ending}"
+  footer:
+    - "Took %{took}."
   ending by status:
-    ok: "Done in %{took}."
+    ok: "Done."
     error: "Failed: %{error}"
     running: "Still running."
 <% steps.each do |name, member| -%>

@@ -1,12 +1,12 @@
 # How <%= class_name %>#<%= story_method %> is told. The words are in
 # <%= file_name %>.en.yml, next to this file, laid out the same way: each line
 # here is a key there. Storytelling.explain(<%= class_name %>) prints it all.
+#
+# keep: [:id] would copy #id or @id into each story, as %{id}.
 Rails.application.config.to_prepare do
   Storytelling.tell <%= class_name %> do
-    story_for :<%= story_method %> do    # <%= story_method %>:
-      # keep :id                  #   values copied into each story, from #id or @id
-      header                      #   header:
-      ending by: :status          #   ending by status:
+    story_for :<%= story_method %>, header: true, footer: true do # <%= story_method %>: header:, footer:
+      ending by: :status                                     #   ending by status:
 
 <% steps.each do |name, member| -%>
 <% if member -%>

@@ -62,9 +62,16 @@ module Storytelling
     #   end
     # It is only grouping: a step is written in whatever story is running
     # when it is called, declared inside a block or not.
-    def tell_story_of(name, as: nil, reader: nil, with: nil, clock: nil, say: nil, &steps)
+    #
+    # keep:, header: and footer: say the same as the keep, header and
+    # footer lines inside the block:
+    #   story_for :call, keep: [:question], header: true, footer: true do
+    def tell_story_of(name, as: nil, reader: nil, with: nil, clock: nil, say: nil, keep: nil, header: false, footer: false, &steps)
       @by = say if say
       @story = {name:, as:, reader:, with:, clock:}
+      keep(*keep) if keep
+      self.header if header
+      self.footer if footer
       instance_eval(&steps) if steps
     end
     alias_method :story, :tell_story_of
@@ -116,6 +123,12 @@ module Storytelling
     end
 
     # A header line; without any, "Told: ok in 1.2 s, 3 steps."
+    # The story's last lines, after the steps: call.footer in the texts file,
+    # filled like the header.
+    def footer
+      @footer_said = true
+    end
+
     # Values the story keeps, copied from the object when each story starts
     # (by its method of that name, else its @variable), so it still tells
     # them once saved and read back without the object. Each is optional:
@@ -285,11 +298,12 @@ module Storytelling
       end
       ending = story["ending by #{by}"] || story["outcome"] || story[by]
       @unknown_sections = (texts.keys - [name, "narration", *steps.keys]).map { |key| "#{key}:" } +
-        (story.keys - ["header", "ending by #{by}", "outcome", by, *steps.keys]).map { |key| "#{name}.#{key}:" }
+        (story.keys - ["header", "footer", "ending by #{by}", "outcome", by, *steps.keys]).map { |key| "#{name}.#{key}:" }
       @unsaid = []
       @unsaid << "#{name}.header: in the texts file but no header line in the script" if story["header"] && !@header_said
+      @unsaid << "#{name}.footer: in the texts file but no footer line in the script" if story["footer"] && !@footer_said
       @unsaid << "#{name}.#{story.key?("outcome") ? "outcome" : "ending by #{by}"}: in the texts file but no ending line in the script" if (story["outcome"] || story["ending by #{by}"]) && !@outcome_said
-      {"header" => story["header"], "outcome" => ending, "steps" => steps.compact, "narration" => narration_texts(texts["narration"])}.compact
+      {"header" => story["header"], "footer" => story["footer"], "outcome" => ending, "steps" => steps.compact, "narration" => narration_texts(texts["narration"])}.compact
     end
 
     # narration: last line: and when none:, or the older summary: and nothing:.
@@ -307,7 +321,7 @@ module Storytelling
         .map { |name| "steps.#{name} in the texts file: #{@target} has no step #{name}" }
       problems += Array(@unknown_sections).map { |key| "#{key} in the texts file: #{@target} tells nothing by that name" }
       problems += Array(@unsaid)
-      lines = Array(text(:header)) + [text(:narration, "summary")].compact
+      lines = Array(text(:header)) + Array(text(:footer)) + [text(:narration, "summary")].compact
       lines.flat_map { |line| line.scan(/%\{([\w.]+)\}/).flatten }.uniq.each do |path|
         kind, name = path.split(".")
         problem =
@@ -436,7 +450,8 @@ module Storytelling
           else ["#{kind}: #{outcome}"]
           end
         lines = chronicle.steps.each_with_index.map { |step, index| "#{index + 1}. #{line_for(step)}" }
-        [*heads, "", *lines].join("\n")
+        feet = Array(@script.text(:footer)).map { |line| fill(line, header_values) }
+        [*heads, "", *lines, *(feet.any? ? ["", *feet] : [])].join("\n")
       end
 
       def calls(name) = chronicle.steps.select { |step| step.is_a?(Call) && step.name == name }

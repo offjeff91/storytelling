@@ -236,11 +236,10 @@ class ByMethodTest < Minitest::Test
   end
 
   Storytelling.tell Van do
-    story_for :call do
-      keep :driver
-      header
+    story_for :call, keep: [:driver], header: true, footer: true do
       ending by: :status
       step :carry, by: :kind
+      total_of carry: :weight
     end
     texts "by_method.en.yml"
   end
@@ -253,6 +252,6 @@ class ByMethodTest < Minitest::Test
     van = Van.new("Ana")
     van.call
 
-    assert_equal "Driver: Ana\nLate.\n\n1. Carried boxes (5 kg).\n2. Carried boxes (5 kg).", van.story
+    assert_equal "Driver: Ana\nLate.\n\n1. Carried boxes (5 kg).\n2. Carried boxes (5 kg).\n\nCarried: 10 kg.", van.story
   end
 end
