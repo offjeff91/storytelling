@@ -65,7 +65,8 @@ module Storytelling
     # (the error message for :error). by: reads the status from the value,
     # a method name or a lambda; :running is the text while it runs.
     # A status with no saying here is looked up in the texts file, under
-    # outcome:, and its %{name} parts filled from what with: returns.
+    # outcome:, and its %{name} parts filled with values (see Telling#values),
+    # plus what with: returns, if given.
     def outcome(by: nil, with: nil, **sayings)
       @by = by
       @outcome_values = with
@@ -73,14 +74,19 @@ module Storytelling
     end
 
     # A YAML file of texts, like a Rails locale, relative to the script's
-    # file:
+    # file. Without a call, tell reads the file named like the script's,
+    # with .en.yml for .rb, when there is one:
     #
     #   outcome:
     #     ok: "Answer: %{answer}"
     #     refused: "The model refused to answer."
     def texts(path)
       base = File.dirname(caller_locations(1, 1).first.path)
-      @texts = YAML.load_file(File.expand_path(path, base))
+      read_texts(File.expand_path(path, base))
+    end
+
+    def read_texts(file)
+      @texts = YAML.load_file(file)
     end
 
     # The text at keys in the texts file, or nil.
@@ -201,8 +207,20 @@ module Storytelling
         return default_outcome unless saying
         return instance_exec((status == :error) ? chronicle.error : chronicle.value, &saying) if saying.respond_to?(:call)
 
-        values = @script.outcome_values
-        values ? format(saying, **instance_exec(&values)) : saying
+        extra = @script.outcome_values
+        format(saying, **values, **(extra ? instance_exec(&extra) : {}))
+      end
+
+      # What a text from the file can use, with no code: the members of the
+      # story's value (a Data or Struct, such as %{status} and %{text}), the
+      # chronicle's fields, %{error} and %{took}. Strings are cut to
+      # MAX_TEXT characters.
+      def values
+        value = chronicle.value
+        members = (value.is_a?(Data) || value.is_a?(Struct)) ? value.to_h : {}
+        fields = chronicle.class.declared_fields.keys.to_h { |name| [name, chronicle.public_send(name)] }
+        all = {**members, **fields, error: chronicle.error, took: chronicle.duration && seconds(chronicle.duration)}
+        all.transform_values { |item| item.is_a?(String) ? cut(item) : item }
       end
 
       private
@@ -229,6 +247,8 @@ module Storytelling
   # Declares a Script for target and applies it.
   def self.tell(target, &block)
     script = Script.new(target)
+    texts = caller_locations(1, 1).first.path.sub(/\.rb\z/, ".en.yml")
+    script.read_texts(texts) if File.exist?(texts)
     script.instance_eval(&block)
     script.apply
     script

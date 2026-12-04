@@ -80,7 +80,7 @@ class ScriptTest < Minitest::Test
   Storytelling.tell Parcel do
     story :call
     texts "fixtures/parcel.en.yml"
-    outcome by: :status, with: -> { {days: plural(chronicle.value.days, "day")} }
+    outcome by: :status
   end
 
   def test_outcomes_can_come_from_a_texts_file

@@ -1,0 +1,3 @@
+# The texts for convention_test.rb.
+outcome:
+  slow: "Slow (%{took}): %{note}"
