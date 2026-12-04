@@ -8,7 +8,7 @@ code made inside the block. For code that runs every day, write a script
 beside it: which method is the story, which are its steps, and what each
 value reads like. The classes themselves keep no line of storytelling. It was written for
 [tiny_agent](../tiny-agent), which uses it to tell each question an LLM
-agent answered, and it is written to be read like it: about 1,060 lines, no
+agent answered, and it is written to be read like it: about 1,100 lines, no
 dependencies.
 
 **Contents:**
@@ -95,6 +95,9 @@ Told: Delivered.
 | `outcome by:, **sayings` | The end of the story, by status: `by:` reads the status from the value (a method name or a lambda); each saying is a text, or a lambda given the value (the error message for `:error`). `:running` is the text while it runs. |
 | `total name, from:, by:, start: 0` | A sum over the calls of one step, with `+`: `chronicle.total(name)`. |
 | `header { }` | A header line; without any, `Told: <outcome>`. |
+| `record "Shop::Delivery" do ... end` | Makes the chronicle class and names it; the block is its body: `fields`, and methods such as `def paid = total(:paid)`. |
+| `narration on: Shop do ... end` | Defines `Shop.narrate { }`, a `Narration` of this script's chronicles; the block is its body, such as a private `summary`. |
+| `record_to { [recorders] }` | Hands each chronicle to these recorders when its story ends, also after an error. Asked again each time. |
 | `helpers { def ... }` | Methods for the blocks. |
 
 The blocks run when someone reads the story, with the `Format` helpers,
