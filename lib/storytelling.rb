@@ -3,6 +3,7 @@ require_relative "storytelling/format"
 require_relative "storytelling/story"
 require_relative "storytelling/chronicle"
 require_relative "storytelling/narrator"
+require_relative "storytelling/narration"
 require_relative "storytelling/recorders"
 require_relative "storytelling/recorders/memory"
 require_relative "storytelling/recorders/log"
@@ -34,6 +35,11 @@ module Storytelling
     heard
   ensure
     Fiber[LISTENERS] = outer
+  end
+
+  # listen, kept as a Narration: the stories, and the block's value.
+  def self.narrate(only: nil, &block)
+    Narration.narrate(only:, &block)
   end
 
   # Hands subject to every block listening now; with none, does nothing.
