@@ -145,6 +145,7 @@ module Storytelling
     end
 
     def read_texts(file)
+      @texts_file = file
       @texts = YAML.load_file(file)
     end
 
@@ -229,6 +230,22 @@ module Storytelling
       @narration ||= {on: Object.const_get(@target.name.split("::").first), as: :narrate, body: nil} if text(:narration) && @target.name
       make_narration(chronicle) if @narration
       text_problems(chronicle).each { |problem| warn "storytelling: #{problem}" }
+    end
+
+    # What the story reads and where its words are, in plain text:
+    # Storytelling.explain(Shop::Checkout).
+    def explain
+      fields = @chronicle.declared_fields.map { |name, default| default.is_a?(Proc) ? "#{name} (by its lambda)" : "#{name} (from #{@target}##{name} or @#{name})" }
+      steps = @steps.keys.map { |name| @step_by[name] ? "#{name}, told by its value's #{@step_by[name]}: steps.#{name}.<#{@step_by[name]}>" : "#{name}: steps.#{name}" }
+      [
+        "#{@target}##{@story[:name]} is told as a story, read with #{@target}#story.",
+        "Kept with it: #{fields.empty? ? "nothing more" : fields.join(", ")}.",
+        "Steps: #{steps.empty? ? "none" : steps.join("; ")}.",
+        "Ends: outcome.<#{@by.is_a?(Symbol) ? @by : "status"}> of what #{@story[:name]} returns; outcome.error when it raises.",
+        ("Totals: #{@totals.keys.join(", ")}." if @totals.any?),
+        ("Narrated by #{@narration[:on]}.#{@narration[:as]} { }." if @narration),
+        "Texts: #{@texts_file || "none, a default story"}."
+      ].compact.join("\n")
     end
 
     # What the texts file names that this script does not have: a step under
@@ -438,6 +455,12 @@ module Storytelling
     script = Script.for(chronicle_class) || Script.registry.values.find { |each| each.tells?(chronicle_class) }
     raise ArgumentError, "no script tells #{chronicle_class}: load it before configuring" unless script
     script.configure(**options)
+  end
+
+  # What the script for target reads and where its words are.
+  def self.explain(target)
+    script = Script.registry.values.find { |each| each.tells?(target) } or raise ArgumentError, "no script tells #{target}"
+    script.explain
   end
 
   # Declares a Script for target and applies it.

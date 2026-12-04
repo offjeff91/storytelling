@@ -190,3 +190,14 @@ class TextProblemsTest < Minitest::Test
     refute_match(/calls\.bake/, warned)
   end
 end
+
+class ExplainTest < Minitest::Test
+  def test_tells_what_the_story_keeps_its_steps_and_where_its_words_are
+    text = Storytelling.explain(StoryForTest::Truck)
+
+    assert_includes text, "StoryForTest::Truck#call is told as a story"
+    assert_includes text, "driver (from StoryForTest::Truck#driver or @driver)"
+    assert_includes text, "carry, told by its value's kind"
+    assert_includes text, "Totals: weight."
+  end
+end
