@@ -23,7 +23,9 @@ an LLM agent answered. It has no dependencies.
 [When something is off](#when-something-is-off) ·
 [Just watch](#just-watch) ·
 [Under the script](#under-the-script) ·
-[Running the tests](#running-the-tests)
+[Running the tests](#running-the-tests) ·
+[Contributing](#contributing) ·
+[License](#license)
 
 ## See it
 
@@ -330,3 +332,13 @@ bundle exec standardrb .  # style
 ```
 
 Ruby 3.2 or newer, for fiber storage.
+
+## Contributing
+
+Issues, examples, recorders and fixes are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, make a change and
+open a pull request.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
