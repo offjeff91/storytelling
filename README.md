@@ -8,8 +8,11 @@ which methods are its steps, and which value picks each line. The words
 go in a **YAML** file laid out like the script. Every call then leaves a
 story you can print, log or save, and `narrate` sums them all up.
 
-It was written for [tiny_agent](../tiny-agent), which tells each question
-an LLM agent answered. It has no dependencies.
+It was written for [tiny_agent](https://github.com/offjeff91/tiny-agent),
+which tells each question an LLM agent answered. It has no dependencies.
+
+> **Young, and built with an AI coding agent.** See
+> [How it was built](#how-it-was-built) before you depend on it.
 
 **Contents:**
 [See it](#see-it) ·
@@ -23,6 +26,7 @@ an LLM agent answered. It has no dependencies.
 [When something is off](#when-something-is-off) ·
 [Just watch](#just-watch) ·
 [Under the script](#under-the-script) ·
+[How it was built](#how-it-was-built) ·
 [Running the tests](#running-the-tests) ·
 [Contributing](#contributing) ·
 [License](#license)
@@ -322,6 +326,25 @@ The script is built from pieces you can also use alone:
   parts the script cannot fill are warned about at load.
 - **Telling never breaks the work.** Errors go on as they were; a failing
   recorder only warns.
+
+## How it was built
+
+The idea and the direction are mine: which words the script has, what a
+story looks like, the coffee shop example. Most of the code and the tests
+were written by Claude Code, an AI coding agent, in a few hours of
+back-and-forth on 4 December 2026, while I was building tiny_agent. The
+commit history shows that pace.
+
+What that means for you:
+
+- **It is tested, not proven.** The tests pass and the example runs, but
+  no application uses it in production yet.
+- **It is not on RubyGems yet.** Use it from GitHub (`gem "storytelling",
+  github: "offjeff91/storytelling"`) or from a clone.
+- **The version restarted at 0.1.0.** The history counts up to 0.32.0
+  because every step of that day bumped the version; nothing was ever
+  released under those numbers.
+- **The script's words may still change** before a first release.
 
 ## Running the tests
 
