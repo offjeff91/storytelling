@@ -212,6 +212,20 @@ class TextProblemsTest < Minitest::Test
 end
 
 class ExplainTest < Minitest::Test
+  Receipt = Data.define(:status)
+
+  class Till
+    def call = Receipt.new(status: :ok)
+
+    def ring = :ring
+  end
+
+  Storytelling.tell Till do
+    tell_story_of :call do
+      step :ring
+    end
+  end
+
   def test_tells_what_the_story_keeps_its_steps_and_where_its_words_are
     text = Storytelling.explain(StoryForTest::Truck)
 
@@ -219,6 +233,18 @@ class ExplainTest < Minitest::Test
     assert_includes text, "driver (from StoryForTest::Truck#driver or @driver)"
     assert_includes text, "carry, told by its value's kind"
     assert_includes text, "Totals: weight."
+  end
+
+  def test_tells_a_small_script_in_full
+    expected = <<~TEXT.chomp
+      ExplainTest::Till#call is told as a story, read with ExplainTest::Till#story.
+      Kept with it: nothing more.
+      Steps: ring: steps.ring.
+      Ends: outcome.<status> of what call returns; its error when it raises.
+      Texts: none, a default story.
+    TEXT
+
+    assert_equal expected, Storytelling.explain(Till)
   end
 end
 

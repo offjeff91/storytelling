@@ -56,4 +56,27 @@ class FormatTest < Minitest::Test
     assert_equal ["just now", "1 minute ago", "3 hours ago", "yesterday", "3 days ago", "2 weeks ago"],
       [30, 90, 3 * 3600, 30 * 3600, 3 * 86_400, 15 * 86_400].map { |back| Storytelling::Format.ago(now - back, now:) }
   end
+
+  def test_ordinal_follows_the_last_two_digits
+    assert_equal %w[11th 12th 13th 21st 22nd 23rd 101st 111th 112th 113th 122nd],
+      [11, 12, 13, 21, 22, 23, 101, 111, 112, 113, 122].map { |n| Storytelling::Format.ordinal(n) }
+  end
+
+  def test_ago_changes_unit_at_each_boundary
+    now = Time.utc(2026, 12, 4, 12)
+    assert_equal ["just now", "1 minute ago", "59 minutes ago", "1 hour ago", "23 hours ago", "yesterday", "yesterday", "2 days ago", "6 days ago", "1 week ago"],
+      [59, 60, 3599, 3600, 86_399, 86_400, 172_799, 172_800, 604_799, 604_800].map { |back| Storytelling::Format.ago(now - back, now:) }
+  end
+
+  def test_ago_counts_whole_weeks_for_anything_longer
+    now = Time.utc(2026, 12, 4, 12)
+
+    assert_equal ["2 weeks ago", "10 weeks ago"], [14 * 86_400, 70 * 86_400].map { |back| Storytelling::Format.ago(now - back, now:) }
+  end
+
+  def test_list_of_nothing_is_empty_and_of_one_is_that_item
+    assert_equal "", Storytelling::Format.list([])
+    assert_equal "rent", Storytelling::Format.list(["rent"])
+    assert_equal "7", Storytelling::Format.list([7])
+  end
 end
